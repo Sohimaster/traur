@@ -1,6 +1,7 @@
 mod bench;
 mod coordinator;
 mod features;
+mod prebuild;
 mod shared;
 
 use clap::{Parser, Subcommand};
@@ -97,6 +98,18 @@ enum Commands {
         /// Package name to remove from cache (omit to clear entire cache)
         package: Option<String>,
     },
+    /// Scan a package directory before it is built; exit 1 to stop the build.
+    /// Used as paru's PreBuildCommand and by the makepkg wrapper.
+    Prebuild {
+        /// Package directory (default: the current directory)
+        dir: Option<String>,
+    },
+    /// Configure paru to scan every AUR package before building it
+    Setup {
+        /// Write the change without asking
+        #[arg(long, short)]
+        yes: bool,
+    },
 }
 
 fn main() {
@@ -130,6 +143,8 @@ fn main() {
         Commands::Ignore { signal_id, category } => cmd_ignore(signal_id.as_deref(), category.as_deref()),
         Commands::Unignore { signal_id, category } => cmd_unignore(signal_id.as_deref(), category.as_deref()),
         Commands::Clean { package } => cmd_clean(package.as_deref()),
+        Commands::Prebuild { dir } => prebuild::run(dir),
+        Commands::Setup { yes } => prebuild::setup(yes),
     };
 
     process::exit(exit_code);
