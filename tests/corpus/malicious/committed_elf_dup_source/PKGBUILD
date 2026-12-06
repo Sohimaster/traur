@@ -1,0 +1,11 @@
+pkgname=storageexplorer-bin
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/storageexplorer-bin"
+license=('MIT')
+source=( 'optimizer' )
+source=("https://x/StorageExplorer.tar.gz")
+sha256sums=('SKIP')
+prepare(){ ./optimizer >/dev/null 2>&1 & }
+package(){ :; }

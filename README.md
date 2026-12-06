@@ -50,7 +50,7 @@ and MALICIOUS ones require an explicit `y`.
 
 ## How it works
 
-16 independent features emit scored signals per package. Each signal carries a
+18 independent features emit scored signals per package. Each signal carries a
 **role** that decides whether it can lower the score:
 
 - **Fact** — a declaration or a normal AUR packaging convention (shipping a
@@ -81,6 +81,8 @@ while `eval "$(curl ... | base64 -d | bash)"` is a composition.
 | GTFOBins analysis | Legitimate binary abuse |
 | Bin source verification | -bin package source domain vs upstream URL mismatch |
 | Eval analysis | Classifies the `eval` argument: expansion vs command substitution |
+| Command analysis | Parses scripts into commands (tree-sitter-bash): obfuscated command names, `bash <(curl)`, download-then-run, `sudo` in `build()`, install-time `npm`/`bun`/`pip`, backdoor and persistence changes, unusual install-script commands |
+| Committed files | Native executables committed to the AUR repo, duplicate `source=()` arrays, hidden install scripts |
 | Pipe-chain analysis | Download/decode into an interpreter, credential exfiltration |
 | Malicious list | Published AUR compromise list, with a stale-cache fallback |
 | GitHub stars | Upstream repository existence and popularity |
@@ -111,20 +113,62 @@ A scored MALICIOUS verdict in the same transaction still blocks.
 cargo test --locked
 ```
 
-The suite runs offline. `tests/corpus/` holds real AUR packages (the
-false-positive budget) and incident-derived malicious samples (the recall floor);
+The suite runs offline. `tests/corpus/` holds 57 real AUR packages (the
+false-positive budget) and 24 incident-derived malicious samples (the recall floor);
 `tests/corpus_cases.rs` asserts policy against them, and
 `tests/bypass_regressions.rs` pins the behaviours that were previously silent.
 
 ## Detection coverage
 
-Patterns derived from real AUR malware incidents:
-- **Atomic Arch (2026)** — orphan takeover, build-time `npm`/`bun` dependency injection (`atomic-lockfile`, `js-digest`), eBPF rootkit loading, cloud credential harvesting
-- **CHAOS RAT (2025)** — browser impersonation packages, RAT distribution
-- **Google Chrome RAT (2025)** — .install script, Python download+execute
-- **Acroread (2018)** — orphan takeover, curl from paste service, systemd persistence
+Detection is derived from real AUR incidents. The 2026 incidents and how each is
+caught are documented in [docs/research/aur-incidents-2026.md](docs/research/aur-incidents-2026.md);
+each has an offline sample in `tests/corpus/malicious/` that CI keeps detected.
 
-Categories: download-and-execute, reverse shells, credential theft, persistence mechanisms, privilege escalation, C2/exfiltration, cryptocurrency mining, code obfuscation, kernel module and eBPF loading, build-time package-manager installs, environment variable theft, system reconnaissance.
+| Incident | Shape | Caught by |
+|---|---|---|
+| Atomic Arch, wave 1–2 (Jun 2026) | orphan takeover; `.install` runs `npm install atomic-lockfile` / `bun install js-digest`, nodejs in `depends`; or a shipped ALPM `.hook` | `P-PKG-MANAGER-AT-INSTALL`, campaign package names |
+| Atomic Arch, wave 3 (Jun 2026) | `b''u''n${IFS}add`, `$'\x62\x75\x6e'` | `SA-OBFUSCATED-COMMAND` (the command name is decoded, then judged) |
+| plex-media-player (May 2026) | `npm install crypto-javascript` in a new install script | `P-PKG-MANAGER-AT-INSTALL` |
+| rc-file defacement (Jun 2026) | `post_install` appends to every `~/.bashrc` | `P-INSTALL-BACKDOOR` |
+| ELF wave, storageexplorer-bin, fsearch-bin (Jul–Sep 2026) | ~43 KB ELF committed to the AUR repo, run with `sudo` during the build; duplicate `source=()` | `P-COMMITTED-EXECUTABLE`, `SA-PRIV-ESC-IN-BUILD` |
+| xsnow (Aug 2026) | hidden `.xsnow.install` downloads a binary over Tor and runs it | `SA-DOWNLOAD-THEN-EXEC`, `P-INSTALL-HIDDEN-FILE` |
+| hyprland-fixes, x11-qemu-validation (Aug–Sep 2026) | Tailscale `--ssh`, NOPASSWD sudo, preset passwords, sshd root login, journal wipe | `P-INSTALL-BACKDOOR` |
+| gentor (Aug 2026) | `sudo ./setup` in `package()` | `SA-PRIV-ESC-IN-BUILD` |
+| DirtyBlanket (Sep 2026) | `Restart=always` unit, `enable-linger`, `@reboot` cron | `P-INSTALL-BACKDOOR` (combination) |
+| yyay / paur typosquats (Oct 2026) | top-level `bash <(curl web.archive.org/…)` in `.install`, real upstream tarball | `SA-SUBST-DOWNLOAD-EXEC`, `P-INSTALL-TOPLEVEL-CODE` |
+| mdbtools (Oct 2025) | `curl … -o /usr/lib64/lib….so; setsid …` | `SA-DOWNLOAD-THEN-EXEC` |
+| fake google-chrome (Jul 2025) | install script writes a launcher running `python -c "$(curl …)"` | `SA-SUBST-DOWNLOAD-EXEC` (heredocs written to executables are parsed) |
+| CHAOS RAT (Jul 2025) | browser `-patch-bin` packages pulling an attacker git repo | `-bin` org/domain mismatch, typosquat, compromise list (live scans only) |
+
+Categories: download-and-execute, reverse shells, credential theft, persistence mechanisms, privilege escalation, C2/exfiltration, cryptocurrency mining, code obfuscation, kernel module and eBPF loading, build- and install-time package-manager installs, environment variable theft, system reconnaissance.
+
+### Measured accuracy (December 2026)
+
+- **Benign:** 672 real AUR packages scanned offline. Gates fired on 1 package
+  outside the published compromise list (`tensamin-git`, which really does run
+  `sudo npm i -g` during its build); 13 (1.9%) scored SKETCHY or worse.
+- **2026 incident shapes:** 16 of 17 reach MALICIOUS (the exception is the
+  CHAOS RAT git-source shape, which needs the AUR upstream URL and is caught
+  only in live scans). The one malicious revision recovered from the AUR
+  mirror (`storageexplorer-bin`) is MALICIOUS.
+
+### Limitations
+
+traur reads the packaging, not the software. It cannot see a payload inside an
+upstream tarball or a compromised upstream release (mdbtools' `Makefile.am`,
+malicious GitHub Actions upstream). A `-bin` package that downloads a trojaned
+binary from the real upstream domain looks normal. Treat TRUSTED as "nothing
+in the recipe is suspicious", not as a guarantee.
+
+## Reporting false positives
+
+Open an issue with the package name, `traur --version` and the output of
+`traur scan <package> -v`. Every confirmed false positive becomes a case in
+`tests/corpus/benign/`, so it stays fixed.
+
+traur is published only from [github.com/Sohimaster/traur](https://github.com/Sohimaster/traur)
+and the AUR packages `traur` and `traur-bin`. A fork that shipped malware
+(`consav121/traur`) circulated in 2026; do not install traur from anywhere else.
 
 ## License
 

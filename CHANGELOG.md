@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+Hardening against the 2026 AUR incidents. Before this release none of 17 rebuilt
+incident shapes reached MALICIOUS and the one real malicious revision recovered from
+the AUR mirror scored 100 TRUSTED; now 16 of 17 and the real sample are MALICIOUS.
+See `docs/assessment-2026-12.md` and `docs/research/aur-incidents-2026.md`.
+
+### Added
+
+- **Command analysis** (tree-sitter-bash). Scripts are parsed into commands, and
+  command names are decoded before they are judged, so `b''u''n${IFS}add` and
+  `$'\x62\x75\x6e'` are `bun`. New gates: `SA-OBFUSCATED-COMMAND`,
+  `SA-SUBST-DOWNLOAD-EXEC` (`bash <(curl …)`, `bash -c "$(curl …)"`),
+  `SA-SUBST-DECODE-EXEC`, `SA-INLINE-FETCH-EXEC` (`python -c`/`perl -e`/`node -e`
+  that fetches or decodes and executes), `SA-DOWNLOAD-THEN-EXEC` (fetched or cloned
+  outside `source=()`, then run), `SA-CREDENTIAL-READ`, `SA-PRIV-ESC-IN-BUILD`
+  (`sudo` in `build()`/`package()`), `SA-GLOBAL-PKG-INSTALL`, `SA-MINER-RUN`.
+- **Install-script gates**: `P-PKG-MANAGER-AT-INSTALL` (npm/bun/pip/gem at install
+  time, the Atomic Arch shape), `P-INSTALL-TOPLEVEL-CODE`, `P-INSTALL-BACKDOOR`
+  (sudoers, users with passwords, sshd login policy, tunnels, `ld.so.preload`, writes
+  into user homes, log wiping, eBPF loads; or two persistence changes together), and
+  the non-gating `P-INSTALL-UNLISTED-COMMAND` for commands outside the usual
+  install-script vocabulary. Shipped ALPM `.hook` files are analysed as install code.
+- **Committed files**: `P-COMMITTED-EXECUTABLE` (an ELF/PE/Mach-O tracked in the AUR
+  repo), `P-DUPLICATE-SOURCE-ARRAY`, `P-INSTALL-HIDDEN-FILE`.
+- Patterns: `ld.so.preload`, Telegram bot API, onion addresses, and the Atomic Arch
+  npm package names in install scripts.
+- Split packages: every `install=` declared in a `package_<name>()` is analysed.
+- 17 incident-derived malicious corpus cases and 11 benign regression cases; a CI
+  workflow runs the suite and the corpus on every push and pull request.
+
+### Fixed
+
+- **#39**: `install=$pkgname.install` (and `${pkgbase}`, `${pkgname%-git}`) is
+  resolved for AUR scans and the hook, not only for `--dir`.
+- **#40**: HEAD requests (`curl -I`), downloads to a file, and inline programs that
+  read stdin as data (`awk '{print $2}'`, `python3 -c 'json.load(sys.stdin)'`) are no
+  longer download-and-execute. Duplicate findings on one line are reported once, and
+  pipelines continued across lines are joined.
+- An install-time `npm install` is no longer demoted to a fact because `nodejs` is in
+  `depends` (the Atomic Arch bypass).
+- A cached clone that cannot be refreshed is an error, never a scan of the stale
+  revision; a broken clone is replaced. Refresh uses fetch and reset, so a
+  force-pushed cleanup is picked up.
+
 ## 0.6.0
 
 This release changes how signals are scored. It closes two silent bypasses, removes

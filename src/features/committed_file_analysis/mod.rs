@@ -52,7 +52,9 @@ impl Feature for CommittedFileAnalysis {
             }
 
             if let Some(install) = crate::shared::local_scan::declared_install_path(pkgbuild)
-                && install.rsplit('/').next().is_some_and(|n| n.starts_with('.'))
+                // `.xsnow.install` hides a name; a file called just `.install`
+                // is a lazy but common convention.
+                && install.rsplit('/').next().is_some_and(|n| n.starts_with('.') && n != ".install")
             {
                 out.push(
                     Signal::new("P-INSTALL-HIDDEN-FILE", SignalCategory::Pkgbuild, 60)
@@ -117,5 +119,7 @@ mod tests {
     fn hidden_install_file_is_reported() {
         let sigs = CommittedFileAnalysis.analyze(&ctx("pkgname=xsnow\ninstall=.xsnow.install\n", vec![]));
         assert!(sigs.iter().any(|s| s.id == "P-INSTALL-HIDDEN-FILE"));
+        let plain = CommittedFileAnalysis.analyze(&ctx("pkgname=x\ninstall=.install\n", vec![]));
+        assert!(plain.is_empty());
     }
 }

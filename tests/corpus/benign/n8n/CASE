@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=SA-GLOBAL-PKG-INSTALL
+note=Arch nodejs guideline: npm install -g --prefix "$pkgdir/usr" is not a global install
+revision=d5be6936e2e0ce3c1867143a3c595d0f3b8c4da0

@@ -1,0 +1,10 @@
+pkgname=yyay
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/yyay"
+license=('MIT')
+install=yyay.install
+source=("https://github.com/Jguer/yay/archive/v12.5.0.tar.gz")
+sha256sums=('1111111111111111111111111111111111111111111111111111111111111111')
+package(){ :; }

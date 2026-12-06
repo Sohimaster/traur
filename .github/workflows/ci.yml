@@ -1,0 +1,43 @@
+name: CI
+
+# Runs the full offline suite on every push and pull request. The corpus test
+# (tests/corpus_cases.rs) is the policy gate: every benign AUR package must stay
+# at or below its max_tier, and every incident-derived sample must reach its
+# min_tier with its required signals. A pattern change that breaks either fails
+# here instead of reaching users.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and corpus report
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-ci-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Corpus report
+        if: always()
+        run: cargo test --locked --test corpus_cases -- --nocapture

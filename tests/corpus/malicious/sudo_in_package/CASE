@@ -1,0 +1,6 @@
+min_tier=malicious
+required=SA-PRIV-ESC-IN-BUILD
+incident=gentor
+date=2026-08-29
+source=docs/research/aur-incidents-2026.md
+note=gentor: sudo ./setup of a closed binary inside package()

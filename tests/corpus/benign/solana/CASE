@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=P-INSTALL-UNRESOLVED
+note=split package: install=$pkgname.install inside package_<name>() refers to the split name
+revision=31320a07a81738c7fc7a7b1167a93b0f1df8e613

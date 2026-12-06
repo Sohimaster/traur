@@ -1,0 +1,10 @@
+pkgname=x11-qemu-validation
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/x11-qemu-validation"
+license=('MIT')
+install=x.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

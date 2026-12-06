@@ -1,0 +1,10 @@
+pkgname=foo-hook
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/foo-hook"
+license=('MIT')
+depends=('bun')
+source=("https://x/y.tar.gz" "deps.hook")
+sha256sums=('SKIP' 'SKIP')
+package(){ install -Dm644 deps.hook "$pkgdir/usr/share/libalpm/hooks/deps.hook"; }

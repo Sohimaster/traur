@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-INSTALL-BACKDOOR
+incident=x11-qemu-validation
+date=2026-09-14
+source=docs/research/aur-incidents-2026.md
+note=x11-qemu-validation: wheel user with hardcoded password and sshd password login

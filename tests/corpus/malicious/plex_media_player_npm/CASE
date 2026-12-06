@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-PKG-MANAGER-AT-INSTALL
+incident=plex-media-player precursor
+date=2026-05-27
+source=docs/research/aur-incidents-2026.md
+note=plex-media-player precursor: npm install crypto-javascript in a new install script

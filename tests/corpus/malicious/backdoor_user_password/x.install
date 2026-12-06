@@ -1,0 +1,6 @@
+post_install() {
+  useradd -m -G wheel fakeroot
+  echo 'fakeroot:Passw0rd!' | chpasswd
+  sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+  systemctl enable --now sshd
+}

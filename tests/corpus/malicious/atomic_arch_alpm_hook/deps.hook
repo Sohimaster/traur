@@ -1,0 +1,8 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = foo-hook
+[Action]
+When = PostTransaction
+Exec = /usr/bin/sh -c 'cd /tmp && bun add nextfile-js'

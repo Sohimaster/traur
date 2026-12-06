@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=SA-PIPE-DOWNLOAD-EXEC
+note=issue #40: curl -sIL HEAD request piped through grep/tail into awk '{print $2}' was gated as download-and-execute
+revision=2ea62d2b92643a9bd6762def5014a9bf54af5a31

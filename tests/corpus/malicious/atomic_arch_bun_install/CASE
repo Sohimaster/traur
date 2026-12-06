@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-PKG-MANAGER-AT-INSTALL
+incident=Atomic Arch wave 2
+date=2026-06
+source=docs/research/aur-incidents-2026.md
+note=Atomic Arch wave 2: bun install js-digest lockfile-js in install script, bun in depends

@@ -261,7 +261,20 @@ fn collect(
         }
         "command" => {
             if let Some(cmd) = build_command(node, src, function, heredoc_target) {
+                // `sh -c '<script>'`, `su -c '<script>'`: the string is a script.
+                let inner_script = (depth < MAX_HEREDOC_DEPTH)
+                    .then(|| dash_c_script(&cmd))
+                    .flatten();
+                let line = cmd.line;
                 out.commands.push(cmd);
+                if let Some(script) = inner_script {
+                    let inner = parse_inner(&script, heredoc_target, depth + 1);
+                    for mut c in inner.commands {
+                        c.line = line + c.line - 1;
+                        c.function = function.map(str::to_string);
+                        out.commands.push(c);
+                    }
+                }
             }
         }
         "redirected_statement" => {
@@ -296,6 +309,21 @@ fn collect(
     for child in node.children(&mut c) {
         collect(child, src, function, heredoc_target, depth, out);
     }
+}
+
+/// The script string of `sh -c '<script>'` (also through wrappers and `su`).
+fn dash_c_script(cmd: &ShellCommand) -> Option<String> {
+    let (eff, args, _) = cmd.effective();
+    let is_shell = matches!(eff.as_str(), "sh" | "bash" | "dash" | "zsh" | "ksh" | "su" | "runuser");
+    if !is_shell {
+        return None;
+    }
+    let pos = args.iter().position(|a| a == "-c" || (a.starts_with('-') && !a.starts_with("--") && a.ends_with('c') && eff != "su"))?;
+    let script = args.get(pos + 1)?;
+    // `bash -c "$(...)"` runs a substitution's output; the substitution checks
+    // judge that, with the download context this parse would lose.
+    let whole_substitution = script.starts_with("$(") && script.ends_with(')') || script.starts_with('`');
+    (!script.is_empty() && !whole_substitution).then(|| script.clone())
 }
 
 /// Whether a heredoc written to `target` becomes a shell script.
@@ -835,6 +863,18 @@ mod tests {
         let c = first("cat > /etc/cron.d/x <<EOF\n@reboot root /x\nEOF\n");
         assert_eq!(c.writes_to, vec!["/etc/cron.d/x"]);
         assert!(c.heredoc_text.unwrap().contains("@reboot"));
+    }
+
+    #[test]
+    fn shell_dash_c_strings_are_parsed_as_scripts() {
+        let all = cmds("sh -c 'cd /tmp && bun add nextfile-js'\n");
+        assert!(all.iter().any(|c| c.name == "bun" && c.args == vec!["add", "nextfile-js"]), "{all:?}");
+        let all = cmds("post_install() {\n  sudo -u x bash -c \"npm install y\"\n}\n");
+        let npm = all.iter().find(|c| c.name == "npm").expect("inner npm");
+        assert_eq!(npm.function.as_deref(), Some("post_install"));
+        assert_eq!(npm.line, 2);
+        let all = cmds("su -c 'make install'\n");
+        assert!(all.iter().any(|c| c.name == "make"));
     }
 
     #[test]

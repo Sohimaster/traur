@@ -1,0 +1,10 @@
+pkgname=xsnow
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/xsnow"
+license=('MIT')
+install=.xsnow.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-INSTALL-BACKDOOR
+incident=hyprland-fixes
+date=2026-08-28
+source=docs/research/aur-incidents-2026.md
+note=hyprland-fixes: tailscale --ssh, NOPASSWD sudoers, sshd root login, SUID, journal wipe

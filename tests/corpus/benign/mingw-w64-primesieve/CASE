@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=SA-OBFUSCATED-COMMAND
+note=cross-compile command names assembled from a variable: ${_arch}-cmake, ${_arch}-strip
+revision=ddd60a2a6845d874f30c36d1e14750d363dddcaf

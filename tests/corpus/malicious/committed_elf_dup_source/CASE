@@ -1,0 +1,6 @@
+min_tier=malicious
+required=P-COMMITTED-EXECUTABLE,P-DUPLICATE-SOURCE-ARRAY
+incident=storageexplorer-bin shape
+date=2026-08-11
+source=docs/research/aur-incidents-2026.md
+note=storageexplorer-bin shape: duplicate source=( 'optimizer' ) hiding a committed ELF

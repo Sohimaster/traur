@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-INSTALL-BACKDOOR
+incident=post_install appends to every user's ~/.bashrc / ~/.zshrc through a loop variable
+date=2026-06-14
+source=docs/research/aur-incidents-2026.md
+note=post_install appends to every user's ~/.bashrc / ~/.zshrc through a loop variable

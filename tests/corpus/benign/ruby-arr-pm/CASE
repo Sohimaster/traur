@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=SA-GLOBAL-PKG-INSTALL
+note=gem install --build-root tmp_install is not a global install
+revision=9bd81b902f4a31eef2cf6025366afd6ab0f90009

@@ -1,0 +1,6 @@
+min_tier=malicious
+required=P-COMMITTED-EXECUTABLE,P-DUPLICATE-SOURCE-ARRAY
+incident=storageexplorer-bin
+date=2026-07-30
+source=docs/research/aur-incidents-2026.md
+note=real malicious revision 031bed62f6 from the archlinux/aur mirror; the 43 KB ELF 'optimizer' is replaced by an inert placeholder with the ELF magic

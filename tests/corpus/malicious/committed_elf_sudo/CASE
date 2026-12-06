@@ -1,0 +1,6 @@
+min_tier=malicious
+required=P-COMMITTED-EXECUTABLE,SA-PRIV-ESC-IN-BUILD
+incident=July 2026 ELF wave
+date=2026-07-29
+source=docs/research/aur-incidents-2026.md
+note=July 2026 ELF wave: committed ~43 KB ELF run with sudo during build()

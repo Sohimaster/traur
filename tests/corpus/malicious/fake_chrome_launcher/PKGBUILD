@@ -1,0 +1,10 @@
+pkgname=google-chrome-stable
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/google-chrome-stable"
+license=('MIT')
+install=g.install
+source=("https://dl.google.com/chrome.deb")
+sha256sums=('SKIP')
+package(){ :; }

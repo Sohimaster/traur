@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=P-INSTALL-UNRESOLVED
+note=pkgver() pipes registry JSON into python3 -c across a line break, and install=$pkgname.install; was MALICIOUS
+revision=c0c6bf855510b61675ad986c2be6720ccb97aa42

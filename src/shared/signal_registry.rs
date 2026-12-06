@@ -104,6 +104,29 @@ fn hardcoded_signals() -> Vec<SignalDef> {
         ("SA-DATA-BLOB-BASE64", Pkgbuild, 50, "Embedded long base64 string (possible encoded payload)", false),
         ("SA-HIGH-ENTROPY-HEREDOC", Pkgbuild, 55, "Heredoc with high entropy content", false),
         ("SA-BINARY-DOWNLOAD-NOCOMPILE", Pkgbuild, 60, "Downloads file and chmod +x with no compilation step", false),
+        // pipe_chain_analysis
+        ("SA-PIPE-DOWNLOAD-EXEC", Pkgbuild, 95, "Downloaded content piped into an interpreter that executes it", true),
+        ("SA-PIPE-DECODE-EXEC", Pkgbuild, 90, "Decoded content piped into an interpreter that executes it", true),
+        ("SA-EXFIL-PIPE", Behavioral, 95, "Credential directory read and sent over the network in one pipeline", true),
+        // command_analysis (tree-sitter command view; IS-/LS- prefixes for install scripts and local sources)
+        ("SA-OBFUSCATED-COMMAND", Pkgbuild, 95, "Command name hidden with a shell trick (quote split, $'\\x..', $IFS, escaped letters)", true),
+        ("SA-SUBST-DOWNLOAD-EXEC", Pkgbuild, 95, "Download executed through <(...) or $(...)", true),
+        ("SA-SUBST-DECODE-EXEC", Pkgbuild, 90, "Decoded content executed through $(...)", true),
+        ("SA-INLINE-FETCH-EXEC", Pkgbuild, 95, "Inline interpreter program that downloads or decodes code and executes it", true),
+        ("SA-DOWNLOAD-THEN-EXEC", Pkgbuild, 95, "File fetched outside source=() (download or git clone) and then executed", true),
+        ("SA-CREDENTIAL-READ", Pkgbuild, 92, "Command touches the user's secret stores (SSH, GPG, cloud, browser, wallet)", true),
+        ("SA-PRIV-ESC-IN-BUILD", Pkgbuild, 90, "sudo/doas/pkexec/run0/su during makepkg", true),
+        ("SA-GLOBAL-PKG-INSTALL", Pkgbuild, 90, "Package manager installs into the system or home during the build", true),
+        ("SA-MINER-RUN", Pkgbuild, 95, "Coin miner started with pool arguments", true),
+        ("P-PKG-MANAGER-AT-INSTALL", Pkgbuild, 95, "npm/bun/pip/gem install at install time (Atomic Arch shape)", true),
+        ("P-INSTALL-TOPLEVEL-CODE", Pkgbuild, 90, "Install script runs code outside every pre_/post_ function", true),
+        ("P-INSTALL-BACKDOOR", Pkgbuild, 95, "Install script grants access or wipes traces (sudoers, users, sshd, tunnels, ld.so.preload, user homes)", true),
+        ("P-INSTALL-ACCESS-CHANGE", Pkgbuild, 30, "Install script makes one access or persistence change", false),
+        ("P-INSTALL-UNLISTED-COMMAND", Pkgbuild, 40, "Install script runs commands outside the usual install-script vocabulary", false),
+        // committed_file_analysis
+        ("P-COMMITTED-EXECUTABLE", Pkgbuild, 90, "Native executable committed to the package repository", true),
+        ("P-DUPLICATE-SOURCE-ARRAY", Pkgbuild, 30, "source=() assigned more than once at the top level", false),
+        ("P-INSTALL-HIDDEN-FILE", Pkgbuild, 60, "Install script is a hidden dot-file", false),
     ];
 
     defs.into_iter()
@@ -146,7 +169,7 @@ mod tests {
         // Should have hardcoded signals
         assert!(defs.iter().any(|d| d.id == "M-VOTES-ZERO"));
         assert!(defs.iter().any(|d| d.id == "SA-VAR-CONCAT-EXEC"));
-        // Reasonable total count (239 patterns + 32 hardcoded)
+        // Reasonable total count (254 patterns + 63 hardcoded)
         assert!(defs.len() > 250, "Expected 250+ signals, got {}", defs.len());
     }
 

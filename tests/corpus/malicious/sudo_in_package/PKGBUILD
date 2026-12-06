@@ -1,0 +1,12 @@
+pkgname=gentor
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/gentor"
+license=('MIT')
+source=("https://x/gentor.tar.gz")
+sha256sums=('SKIP')
+package(){
+  cd gentor
+  sudo ./setup
+}

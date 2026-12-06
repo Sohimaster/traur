@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=SA-PIPE-DOWNLOAD-EXEC
+note=pkgver() pipes the npm registry JSON into python3 -c 'json.load(sys.stdin)'; was MALICIOUS via P-CURL-PIPE-PYTHON
+revision=307558d53813b97ac99209009c90d65b0da58d44

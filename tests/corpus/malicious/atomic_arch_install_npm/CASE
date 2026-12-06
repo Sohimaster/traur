@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-PKG-MANAGER-AT-INSTALL
+incident=Atomic Arch wave 1
+date=2026-06
+source=docs/research/aur-incidents-2026.md
+note=Atomic Arch wave 1: install=<pkg>-deps.install running npm install atomic-lockfile, nodejs/npm in depends

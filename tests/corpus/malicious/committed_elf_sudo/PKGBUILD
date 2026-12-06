@@ -1,0 +1,13 @@
+pkgname=openconnect-sso
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/openconnect-sso"
+license=('MIT')
+source=("https://x/y.tar.gz" "validator")
+sha256sums=('SKIP' 'SKIP')
+build(){
+  chmod +x "$srcdir/validator"
+  sudo "$srcdir/validator" --check
+}
+package(){ :; }

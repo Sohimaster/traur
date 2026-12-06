@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-SA-DOWNLOAD-THEN-EXEC,P-INSTALL-HIDDEN-FILE
+incident=xsnow
+date=2026-08-23
+source=docs/research/aur-incidents-2026.md
+note=xsnow: hidden .xsnow.install fetching a binary over Tor and running it with setsid

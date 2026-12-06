@@ -1,0 +1,11 @@
+pkgname=gnome-vfs
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/gnome-vfs"
+license=('MIT')
+depends=('glib2' 'nodejs' 'npm')
+install=gnome-vfs-deps.install
+source=("https://download.gnome.org/x.tar.xz")
+sha256sums=('0000000000000000000000000000000000000000000000000000000000000000')
+package(){ make DESTDIR="$pkgdir" install; }

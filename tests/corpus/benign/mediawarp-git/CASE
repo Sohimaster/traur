@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=P-INSTALL-UNRESOLVED
+note=install=${pkgname%-git}.install suffix removal, and two source=( arrays
+revision=796de95e532a4489b188e61fee0d6bfda24a536a

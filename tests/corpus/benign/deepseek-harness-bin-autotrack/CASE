@@ -1,0 +1,4 @@
+max_tier=sketchy
+forbidden=SA-GLOBAL-PKG-INSTALL
+note=npm install --global --prefix "$srcdir/npm-root/usr" stages into srcdir
+revision=58d60f80dd1ebe6bc9b0db54a2d0eea651af155e

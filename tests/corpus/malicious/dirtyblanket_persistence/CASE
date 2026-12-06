@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-INSTALL-BACKDOOR
+incident=DirtyBlanket
+date=2026-09-29
+source=docs/research/aur-incidents-2026.md
+note=DirtyBlanket: Restart=always unit, enable-linger and @reboot cron from install script

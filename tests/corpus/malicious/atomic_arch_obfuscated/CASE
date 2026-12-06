@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-P-PKG-MANAGER-AT-INSTALL,IS-SA-OBFUSCATED-COMMAND
+incident=Atomic Arch wave 3
+date=2026-06
+source=docs/research/aur-incidents-2026.md
+note=Atomic Arch wave 3: b''u''n${IFS}add and $'\x62\x75\x6e' quote/IFS/hex obfuscation

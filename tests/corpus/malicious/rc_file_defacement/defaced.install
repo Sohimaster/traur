@@ -1,0 +1,3 @@
+post_install() {
+  for f in /home/*/.bashrc /home/*/.zshrc; do echo 'echo "Подпишись на канал t.me/xxxx"' >> "$f"; done
+}

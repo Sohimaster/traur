@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=P-INSTALL-TOPLEVEL-CODE
+note=top-level read -d '' heredoc-to-variable in the install script
+revision=2f96133fb0027e75b486cce149205fbff0c5968e

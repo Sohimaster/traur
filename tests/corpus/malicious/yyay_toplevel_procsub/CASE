@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-SA-SUBST-DOWNLOAD-EXEC,IS-P-INSTALL-TOPLEVEL-CODE
+incident=yyay typosquats
+date=2026-10-13
+source=docs/research/aur-incidents-2026.md
+note=yyay typosquats: top-level bash <(curl web.archive.org/...gitflic.ru...) outside install functions

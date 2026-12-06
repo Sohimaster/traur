@@ -1,0 +1,10 @@
+pkgname=plex-media-player
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/plex-media-player"
+license=('MIT')
+install=plex-media-player-deps.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

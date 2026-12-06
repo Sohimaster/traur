@@ -1,0 +1,11 @@
+pkgname=foo-wave3
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/foo-wave3"
+license=('MIT')
+depends=('bun')
+install=foo-wave3.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

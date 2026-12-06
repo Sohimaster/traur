@@ -1,0 +1,6 @@
+min_tier=malicious
+required=SA-DOWNLOAD-THEN-EXEC
+incident=mdbtools/materia
+date=2025-10-29
+source=docs/research/aur-incidents-2026.md
+note=mdbtools/materia: curl a .so into /usr/lib64 and setsid it

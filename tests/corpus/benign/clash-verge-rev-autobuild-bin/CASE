@@ -1,0 +1,4 @@
+max_tier=ok
+forbidden=P-INSTALL-HIDDEN-FILE
+note=install script literally named .install, with the tput colour template at top level
+revision=8cfdb933e36913f3297d721c8f12ecd4c3bc99a6

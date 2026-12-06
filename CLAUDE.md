@@ -29,7 +29,7 @@ trust = 100 - risk
 
 Tiers: TRUSTED (81-100), OK (61-80), SKETCHY (41-60), SUSPICIOUS (21-40), MALICIOUS (0-20).
 
-Override gates: 47 signals across download-and-execute, reverse shells, GTFOBins binary abuse, and variable-concatenated exec escalate directly to MALICIOUS.
+Override gates: 58 signals (19 of them command- and file-level: obfuscated command names, install-time package managers, install backdoors, committed executables, sudo in build) plus download-and-execute, reverse shells and GTFOBins abuse escalate directly to MALICIOUS.
 
 ## Build
 
@@ -82,8 +82,14 @@ Use `/release <version>` in Claude Code to run the full release workflow (bump v
 | `src/shared/github.rs` | GitHub API client (star count, repo existence) |
 | `src/shared/aur_comments.rs` | AUR package page comment scraper |
 | `src/shared/signal_registry.rs` | Central registry of all signal definitions (pattern + hardcoded) |
+| `src/shared/shell_commands.rs` | tree-sitter-bash command view used by `command_analysis` |
+| `src/features/command_analysis/` | Command-level detection of the 2026 AUR attack shapes (see its CLAUDE.md) |
+| `src/features/committed_file_analysis/` | Committed executables, duplicate source arrays, hidden install scripts |
+| `docs/research/aur-incidents-2026.md` | 2026 AUR incident research: techniques, indicators, sources |
+| `docs/assessment-2026-12.md` | Baseline assessment of v0.6.3 the 2026 hardening was measured against |
+| `examples/corpus_survey.rs` | Calibration tool: run the command parser over real package dirs |
 | `src/shared/config.rs` | User config: whitelist, ignored signals/categories |
-| `data/patterns.toml` | Regex pattern database (239 patterns). Total signals: 279 (pattern + hardcoded) |
+| `data/patterns.toml` | Regex pattern database (254 patterns). Total signals: 317 (pattern + hardcoded) |
 | `src/bench.rs` | Batch benchmark (parallel scan, retry, stats) |
 | `hook/traur.hook` | ALPM hook definition |
 | `hook/traur-hook.rs` | Hook binary (filters AUR pkgs, runs scans) |

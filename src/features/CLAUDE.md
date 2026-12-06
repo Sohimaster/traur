@@ -33,6 +33,9 @@ Each signal should populate `matched_line: Option<String>` with the exact trigge
 | `pkgbuild_diff_analysis` | PKGBUILD diff: new suspicious patterns, new npm/bun dependencies, removed checksums, domain changes, rewrites | Temporal | 0.15 |
 | `github_stars` | GitHub upstream star count (zero, low, repo not found) | Metadata | 0.15 |
 | `aur_comments_analysis` | AUR comments scanning for security keywords | Metadata | 0.15 |
+| `pipe_chain_analysis` | Download/decode piped into something that executes it; HEAD/to-file downloads and inline programs (`awk '{print}'`, `python -c`) read stdin as data | Pkgbuild | 0.45 |
+| `command_analysis` | tree-sitter command view: obfuscated command names, substitution/inline/download-then-run execution, sudo in build, install-time package managers, install backdoors, unusual install commands | Pkgbuild | 0.45 |
+| `committed_file_analysis` | Committed native executables, duplicate `source=()`, hidden install scripts | Pkgbuild | 0.45 |
 
 ## Adding a new feature
 

@@ -1,0 +1,10 @@
+pkgname=dirty
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/dirty"
+license=('MIT')
+install=d.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

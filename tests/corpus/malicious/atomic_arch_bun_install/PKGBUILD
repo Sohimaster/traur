@@ -1,0 +1,11 @@
+pkgname=foo-wave2
+pkgver=2.1.0
+pkgrel=2
+arch=('x86_64')
+url="https://github.com/upstream/foo-wave2"
+license=('MIT')
+depends=('bun')
+install=foo-wave2-deps.install
+source=("https://x/y.tar.gz")
+sha256sums=('SKIP')
+package(){ :; }

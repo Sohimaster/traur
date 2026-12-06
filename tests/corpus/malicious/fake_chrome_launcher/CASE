@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-SA-SUBST-DOWNLOAD-EXEC
+incident=fake google-chrome-stable
+date=2025-07-31
+source=docs/research/aur-incidents-2026.md
+note=fake google-chrome-stable: install script writes a /usr/bin launcher running python -c "$(curl ...)"
