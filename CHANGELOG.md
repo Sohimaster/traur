@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 Hardening against the 2026 AUR incidents. Before this release none of 17 rebuilt
 incident shapes reached MALICIOUS and the one real malicious revision recovered from
