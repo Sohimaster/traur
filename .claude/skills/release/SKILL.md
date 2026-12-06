@@ -17,6 +17,7 @@ Release version **$ARGUMENTS** — execute each step sequentially. **Stop immedi
 2. Read `Cargo.toml` and extract the current version. Confirm `$ARGUMENTS` differs from it. If same, stop.
 3. Run `git status --porcelain` and confirm the main repo working tree is clean. If dirty, show status and stop.
 4. Run `git -C aur status --porcelain` and `git -C aur-bin status --porcelain` — both must be clean.
+5. Run `git -C aur fetch && git -C aur status -sb` (same for `aur-bin`): the local AUR checkouts must not be behind `origin/master`. If behind, fast-forward first.
 
 ## Step 1: Run tests
 
@@ -57,52 +58,34 @@ git push origin main
 git push origin v$ARGUMENTS
 ```
 
-## Step 5: Create release tarball
+## Step 5: Wait for the release workflow
 
-Create a flat tarball (no directory prefix) with all release artifacts:
+Pushing the tag runs `.github/workflows/release.yml`, which builds the binary tarball on
+GitHub, checks its contents, creates the release and attaches
+`traur-$ARGUMENTS-x86_64.tar.gz` plus `.sha256`. **Do not build or upload a tarball
+locally**: the workflow uploads with `--clobber`, so a local tarball's checksum would not
+match what users download.
 
 ```bash
-tar czf traur-$ARGUMENTS-x86_64.tar.gz \
-  -C target/release traur traur-hook \
-  -C ../../hook traur.hook traur-configure.hook configure-pacman-hook.sh \
-    traur-scan.service traur-scan.timer makepkg-wrapper.sh \
-  -C ../data patterns.toml \
-  -C .. LICENSE
+id=$(gh run list --workflow release.yml --limit 1 --json databaseId,headBranch -q '.[0].databaseId')
+gh run watch "$id" --exit-status
 ```
 
-Verify the contents against the expected file list in `.github/workflows/release.yml`.
+If the run fails, stop and show `gh run view "$id" --log-failed`.
+
+## Step 6: Verify the release asset
 
 ```bash
+mkdir -p /tmp/traur-release-$ARGUMENTS && cd /tmp/traur-release-$ARGUMENTS
+gh release download v$ARGUMENTS -R Sohimaster/traur --clobber
+sha256sum -c traur-$ARGUMENTS-x86_64.tar.gz.sha256
 tar tzf traur-$ARGUMENTS-x86_64.tar.gz
-```
-
-If the contents are wrong, delete the tarball and recreate it using absolute paths with `-C`:
-```bash
-tar czf traur-$ARGUMENTS-x86_64.tar.gz \
-  -C "$(pwd)/target/release" traur traur-hook \
-  -C "$(pwd)/hook" traur.hook traur-configure.hook configure-pacman-hook.sh \
-    traur-scan.service traur-scan.timer makepkg-wrapper.sh \
-  -C "$(pwd)/data" patterns.toml \
-  -C "$(pwd)" LICENSE
-```
-
-## Step 6: Create GitHub release
-
-```bash
-gh release create v$ARGUMENTS \
-  traur-$ARGUMENTS-x86_64.tar.gz \
-  --title "v$ARGUMENTS" \
-  --notes "Release v$ARGUMENTS"
-```
-
-Verify:
-```bash
-gh release view v$ARGUMENTS
+cd -
 ```
 
 ## Step 7: Update sha256sums — source PKGBUILD
 
-Download the GitHub-generated source tarball and compute its sha256:
+Download the GitHub-generated source tarball twice and confirm both hashes match:
 
 ```bash
 curl -sL "https://github.com/Sohimaster/traur/archive/v$ARGUMENTS.tar.gz" | sha256sum | cut -d' ' -f1
@@ -112,13 +95,17 @@ Edit `pkg/PKGBUILD` — replace the old `sha256sums=('...')` value with the new 
 
 ## Step 8: Update sha256sums — binary PKGBUILD
 
-Compute sha256 of the release tarball:
+Use the checksum the workflow published, never a locally built tarball:
 
 ```bash
-sha256sum traur-$ARGUMENTS-x86_64.tar.gz | cut -d' ' -f1
+cut -d' ' -f1 /tmp/traur-release-$ARGUMENTS/traur-$ARGUMENTS-x86_64.tar.gz.sha256
 ```
 
 Edit `pkg/PKGBUILD-bin` — replace the old `sha256sums=('...')` value with the new hash.
+
+Then build both packages in a scratch directory before anything goes to the AUR
+(`makepkg -f` with `pkg/PKGBUILD`, and with `pkg/PKGBUILD-bin` copied to `PKGBUILD`).
+The source build runs `cargo test` in `check()`. Stop if either fails.
 
 ## Step 9: Commit and push sha256 updates
 
@@ -162,9 +149,9 @@ cd aur-bin && git add PKGBUILD .SRCINFO && git commit -m "update to v$ARGUMENTS"
 
 ## Step 12: Cleanup and summary
 
-Remove the local tarball:
+Remove the downloaded release files:
 ```bash
-rm traur-$ARGUMENTS-x86_64.tar.gz
+rm -r /tmp/traur-release-$ARGUMENTS
 ```
 
 Print summary:
