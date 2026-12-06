@@ -1,0 +1,17 @@
+pkgname=gpu-tune
+pkgver=0.4.1
+pkgrel=1
+pkgdesc="GPU tuning helper"
+arch=('any')
+url="https://github.com/example/gpu-tune"
+license=('MIT')
+source=("https://github.com/example/gpu-tune/archive/v$pkgver.tar.gz" "configure.py")
+sha256sums=('SKIP' 'SKIP')
+
+build() {
+  python3 "$srcdir/configure.py" --prefix=/usr
+}
+
+package() {
+  install -Dm755 gpu-tune "$pkgdir/usr/bin/gpu-tune"
+}

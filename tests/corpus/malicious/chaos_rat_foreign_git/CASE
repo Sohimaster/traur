@@ -1,0 +1,6 @@
+min_tier=malicious
+required=B-BIN-FOREIGN-CODE-EXEC
+incident=CHAOS RAT browser -patch-bin packages
+date=2025-07-18
+source=docs/research/aur-incidents-2026.md
+note=a -bin package runs a script from a git source owned by a different GitHub org than its url= (the attacker org is rewritten)

@@ -1,0 +1,6 @@
+min_tier=malicious
+required=LS-SA-INLINE-FETCH-EXEC
+incident=payload moved out of shell
+date=2026-12-06
+source=docs/research/aur-incidents-2026.md
+note=synthetic: a committed Python helper the build runs downloads code and exec()s it

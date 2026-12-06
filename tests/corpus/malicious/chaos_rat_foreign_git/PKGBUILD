@@ -1,0 +1,12 @@
+pkgname=firefox-patch-bin
+pkgver=2.1.0
+pkgrel=2
+pkgdesc="Firefox with performance patches"
+arch=('x86_64')
+url="https://github.com/upstream/firefox-patch-bin"
+license=('MIT')
+source=("https://ftp.mozilla.org/firefox.tar.xz" "patches::git+https://github.com/attacker-org/zenbrowser-patch.git")
+sha256sums=('SKIP' 'SKIP')
+package() {
+  cd patches && bash ./apply.sh
+}

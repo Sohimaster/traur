@@ -1,0 +1,6 @@
+min_tier=malicious
+required=SA-PIPE-DOWNLOAD-EXEC
+incident=evasion of command-name checks
+date=2026-12-06
+source=docs/research/aur-incidents-2026.md
+note=synthetic: the downloader hides in a one-line wrapper function and the shell in a constant; both are resolved before pipe analysis
