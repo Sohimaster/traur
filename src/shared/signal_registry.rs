@@ -192,7 +192,7 @@ mod tests {
         // Should have hardcoded signals
         assert!(defs.iter().any(|d| d.id == "M-VOTES-ZERO"));
         assert!(defs.iter().any(|d| d.id == "SA-VAR-CONCAT-EXEC"));
-        // Reasonable total count (254 patterns + 63 hardcoded)
+        // Reasonable total count (254 patterns + hardcoded)
         assert!(defs.len() > 250, "Expected 250+ signals, got {}", defs.len());
     }
 

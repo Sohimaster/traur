@@ -36,6 +36,7 @@ Each signal should populate `matched_line: Option<String>` with the exact trigge
 | `pipe_chain_analysis` | Download/decode piped into something that executes it; HEAD/to-file downloads and inline programs (`awk '{print}'`, `python -c`) read stdin as data | Pkgbuild | 0.45 |
 | `command_analysis` | tree-sitter command view: obfuscated command names, substitution/inline/download-then-run execution, sudo in build, install-time package managers, install backdoors, unusual install commands | Pkgbuild | 0.45 |
 | `committed_file_analysis` | Committed native executables, duplicate `source=()`, hidden install scripts | Pkgbuild | 0.45 |
+| `update_analysis` | Changes since the installed version judged with who made them: new hands + new root-time code gates | Temporal | 0.15 |
 
 ## Adding a new feature
 

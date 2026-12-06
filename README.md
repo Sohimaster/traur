@@ -13,11 +13,41 @@ Trust scoring for AUR packages, written in Rust. Analyzes PKGBUILDs, install scr
 paru -S traur
 ```
 
+## Setup: scan before the build
+
+**Run this once after installing:**
+
+```bash
+traur setup
+```
+
+The pacman hook runs at `PreTransaction`, which is **after** `makepkg` has run
+`build()`, so on its own it cannot stop a payload in `build()`. `traur setup`
+adds `PreBuildCommand = /usr/bin/traur prebuild` to your paru config (it shows
+the change and asks first; it never replaces an existing `PreBuildCommand`).
+paru then scans every AUR package in its build directory before building it:
+
+| Verdict | What happens |
+|---|---|
+| TRUSTED, OK | builds |
+| SKETCHY, SUSPICIOUS, inconclusive | asks `[y/N]` on the terminal |
+| MALICIOUS | stopped before `build()` runs; `traur allow <pkg>` to override |
+
+yay has no pre-build hook. `traur setup` prints the command for the makepkg
+wrapper, which calls `traur prebuild` with the same rules and only acts inside
+yay/paru build caches:
+
+```bash
+sudo install -Dm755 /usr/share/traur/makepkg-wrapper.sh /usr/local/bin/makepkg
+```
+
 ## Usage
 
 ```bash
+traur setup               # scan AUR packages before they are built (paru)
 traur scan                # scan all installed aur packages
 traur scan <package>      # scan a package
+traur scan --dir <dir>    # scan a package directory (PKGBUILD, .install, committed files, git history)
 traur allow <package>     # whitelist a package
 traur clean [package]     # remove cached git clones
 ```
@@ -35,22 +65,9 @@ SUSPICIOUS or MALICIOUS package is found):
 traur scan --flagged-only --json
 ```
 
-The ALPM hook runs at `PreTransaction`, which is **after** `makepkg` has executed
-`build()`. For a payload in `build()`, the code has already run by then. To scan
-before the build starts, install the wrapper from issue #19/#16:
-
-```bash
-sudo install -Dm755 /usr/share/traur/makepkg-wrapper.sh /usr/local/bin/makepkg
-```
-
-It only acts inside yay/paru build caches, passes `--printsrcinfo`,
-`--packagelist` and other query invocations straight through, and leaves local
-`makepkg` runs untouched. Trusted packages build without prompting; SUSPICIOUS
-and MALICIOUS ones require an explicit `y`.
-
 ## How it works
 
-18 independent features emit scored signals per package. Each signal carries a
+19 independent features emit scored signals per package. Each signal carries a
 **role** that decides whether it can lower the score:
 
 - **Fact** — a declaration or a normal AUR packaging convention (shipping a
@@ -82,7 +99,8 @@ while `eval "$(curl ... | base64 -d | bash)"` is a composition.
 | Bin source verification | -bin package source domain vs upstream URL mismatch |
 | Eval analysis | Classifies the `eval` argument: expansion vs command substitution |
 | Command analysis | Parses scripts into commands (tree-sitter-bash): obfuscated command names, `bash <(curl)`, download-then-run, `sudo` in `build()`, install-time `npm`/`bun`/`pip`, backdoor and persistence changes, unusual install-script commands |
-| Committed files | Native executables committed to the AUR repo, duplicate `source=()` arrays, hidden install scripts |
+| Committed files | Native executables committed to the AUR repo, duplicate `source=()` arrays, hidden install scripts; Python/Perl/JS helpers the build runs that fetch or decode code and evaluate it |
+| Update analysis | Compares the update with the version **you have installed**: a new maintainer or committer plus new root-time code (unusual install commands, a changed pacman hook or committed binary) gates |
 | Pipe-chain analysis | Download/decode into an interpreter, credential exfiltration |
 | Malicious list | Published AUR compromise list, with a stale-cache fallback |
 | GitHub stars | Upstream repository existence and popularity |
@@ -120,6 +138,10 @@ false-positive budget) and 24 incident-derived malicious samples (the recall flo
 
 ## Detection coverage
 
+Command names are resolved before they are judged: `x=curl; $x … | sh`,
+`cmd=(curl -fsSL); "${cmd[@]}" …` and one-line wrapper functions
+(`_dl() { curl -fsSL "$1"; }`) are expanded the way bash would.
+
 Detection is derived from real AUR incidents. The 2026 incidents and how each is
 caught are documented in [docs/research/aur-incidents-2026.md](docs/research/aur-incidents-2026.md);
 each has an offline sample in `tests/corpus/malicious/` that CI keeps detected.
@@ -138,7 +160,8 @@ each has an offline sample in `tests/corpus/malicious/` that CI keeps detected.
 | yyay / paur typosquats (Oct 2026) | top-level `bash <(curl web.archive.org/…)` in `.install`, real upstream tarball | `SA-SUBST-DOWNLOAD-EXEC`, `P-INSTALL-TOPLEVEL-CODE` |
 | mdbtools (Oct 2025) | `curl … -o /usr/lib64/lib….so; setsid …` | `SA-DOWNLOAD-THEN-EXEC` |
 | fake google-chrome (Jul 2025) | install script writes a launcher running `python -c "$(curl …)"` | `SA-SUBST-DOWNLOAD-EXEC` (heredocs written to executables are parsed) |
-| CHAOS RAT (Jul 2025) | browser `-patch-bin` packages pulling an attacker git repo | `-bin` org/domain mismatch, typosquat, compromise list (live scans only) |
+| CHAOS RAT (Jul 2025) | browser `-patch-bin` packages running code from an attacker's git repo | `B-BIN-FOREIGN-CODE-EXEC` (a `-bin` package runs code from a git source of another GitHub org) |
+| Orphan takeovers in general | adopted package, next update adds root-time code | `T-TAKEOVER-RISKY-UPDATE` (compared against the installed version, so splitting the payload over several commits does not hide it) |
 
 Categories: download-and-execute, reverse shells, credential theft, persistence mechanisms, privilege escalation, C2/exfiltration, cryptocurrency mining, code obfuscation, kernel module and eBPF loading, build- and install-time package-manager installs, environment variable theft, system reconnaissance.
 

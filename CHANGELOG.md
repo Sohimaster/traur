@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+Closes the two paths most real AUR attacks take: code in `build()` running
+before anything scanned it, and malicious updates to packages users already
+trust.
+
+### Added
+
+- **`traur setup` and `traur prebuild`.** `setup` adds
+  `PreBuildCommand = /usr/bin/traur prebuild` to paru's config (it shows the
+  change, asks, and never replaces an existing command). paru then scans each
+  AUR package before `build()` runs: TRUSTED/OK build, SKETCHY/SUSPICIOUS ask,
+  MALICIOUS is stopped. The makepkg wrapper for yay delegates to the same
+  command.
+- **Updates are judged against the installed version.** traur finds the commit
+  matching the version pacman has installed and summarises what changed since:
+  new committers, a changed AUR maintainer, new install-time commands, changed
+  pacman hooks and committed executables. New hands plus new root-time code
+  gates (`T-TAKEOVER-RISKY-UPDATE`); new hands plus a moved source or dropped
+  checksums is reported (`T-TAKEOVER-UPDATE-CHANGE`). The existing diff checks
+  now compare against the installed version too, so a payload split over
+  several commits is still one change.
+- **Constants and wrapper functions are resolved** before command and pipe
+  analysis: `x=curl; $x … | sh`, `cmd=(curl -fsSL); "${cmd[@]}"`, `$a$b`,
+  `_dl() { curl -fsSL "$1"; }; _dl … | bash`.
+- **Committed Python/Perl/Ruby/JS helpers** that the build runs are checked for
+  fetching or decoding code and evaluating it.
+- **`B-BIN-FOREIGN-CODE-EXEC`**: a `-bin` package that runs code from a git
+  source owned by a different GitHub org (the CHAOS RAT shape). `-bin` source
+  checks now also work offline and in directory scans, from the PKGBUILD's own
+  `url=` and `pkgname=`.
+- Directory scans of a git checkout (`scan --dir`, the pre-build scan) use git
+  history and tracked files, like AUR scans.
+- Release tarballs carry GitHub build provenance:
+  `gh attestation verify traur-*.tar.gz -R Sohimaster/traur`.
+
+### Changed
+
+- One finding per root cause: a regex pattern restating a command-level
+  finding on the same line (`P-INSTALL-IFS` next to `SA-OBFUSCATED-COMMAND`) is
+  no longer listed separately.
+- A test fails when a signal id is emitted or written in the source without
+  being registered; five eval and install signals were found unregistered and
+  are now listed by `traur signals`.
+
 ## 0.7.0
 
 Hardening against the 2026 AUR incidents. Before this release none of 17 rebuilt

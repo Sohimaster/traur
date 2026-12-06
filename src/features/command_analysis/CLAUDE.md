@@ -32,6 +32,18 @@ doc in `mod.rs` maps each signal to its incident.
 | `P-INSTALL-ACCESS-CHANGE` | install | no: a single weak indicator |
 | `P-INSTALL-UNLISTED-COMMAND` | install | no (40): commands outside `INSTALL_VOCABULARY`, own functions, own binaries |
 
+## Before analysis
+
+Both entry points run `shell_commands::resolve_constants` first, so
+`x=curl; $x`, `cmd=(npm install); "${cmd[@]}"`, `$a$b` and
+`_dl() { curl -fsSL "$1"; }; _dl u` are judged as the commands they are.
+
+`analyze_run_script` covers committed Python/Perl/Ruby/JS/PHP/Lua helpers
+that the PKGBUILD runs (`python3 helper.py`, `./helper` with such a shebang):
+fetching or decoding code **and evaluating it** (`exec(`, `eval(`,
+`compile(`, `Function(`…) gates as `LS-SA-INLINE-FETCH-EXEC`. Shelling out
+(`subprocess`, `system`) does not count: build scripts do that.
+
 ## Calibration
 
 `cargo run --release --example corpus_survey -- <dirs of package dirs>` prints

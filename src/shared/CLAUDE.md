@@ -18,7 +18,8 @@ Reusable modules consumed by features and the coordinator. Code goes here if it'
 | `github.rs` | GitHub API client (star count, repo existence). Supports `GITHUB_TOKEN` env var for higher rate limits | coordinator, github_stars feature |
 | `aur_comments.rs` | AUR package page HTML scraper for comment extraction | coordinator, aur_comments_analysis feature |
 | `signal_registry.rs` | Central registry of all signal definitions (pattern + hardcoded) | cmd_signals, cmd_ignore |
-| `shell_commands.rs` | tree-sitter-bash command view: decoded names (`b''u''n` -> `bun`), `NameForm`, args, function, redirects, substitutions; parses `sh -c` strings and heredocs written to executables | command_analysis, coordinator |
+| `shell_commands.rs` | tree-sitter-bash command view: decoded names (`b''u''n` -> `bun`), `NameForm`, args, function, redirects, substitutions; parses `sh -c` strings and heredocs written to executables. `resolve_constants()` expands single-assignment plain-word constants and one-command wrapper functions (only around downloaders, package managers, shells, privilege tools) before analysis | command_analysis, pipe_chain_analysis, bin_source_verification, coordinator |
+| `update_baseline.rs` | Installed version from pacman's local db, the matching commit, and what changed since (new authors, install commands, hooks, executables); hardened `git()`; per-package maintainer memory | coordinator (`read_history`), update_analysis |
 | `local_scan.rs` | Reads a package directory: install script resolution (`$pkgname`, `${pkgname%-git}`, split packages), local sources, committed files. Also used for clones via `coordinator::read_repo_files` | coordinator, corpus tests |
 
 ## When to put code here vs in a feature

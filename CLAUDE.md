@@ -29,7 +29,7 @@ trust = 100 - risk
 
 Tiers: TRUSTED (81-100), OK (61-80), SKETCHY (41-60), SUSPICIOUS (21-40), MALICIOUS (0-20).
 
-Override gates: 58 signals (19 of them command- and file-level: obfuscated command names, install-time package managers, install backdoors, committed executables, sudo in build) plus download-and-execute, reverse shells and GTFOBins abuse escalate directly to MALICIOUS.
+Override gates: 61 signals (22 of them command-, file- and update-level: obfuscated command names, install-time package managers, install backdoors, committed executables, sudo in build, takeover updates, foreign code in -bin packages) plus download-and-execute, reverse shells and GTFOBins abuse escalate directly to MALICIOUS.
 
 ## Build
 
@@ -38,6 +38,8 @@ cargo build --release
 ```
 
 Binaries: `target/release/traur` (CLI) and `target/release/traur-hook` (ALPM hook).
+
+Packaging: `pkg/PKGBUILD` needs `options=('!lto')` (tree-sitter's C code does not link as GCC LTO bytecode). The `-bin` checksum must come from the CI-built release tarball (`release.yml` overwrites uploads).
 
 ## Install hook
 
@@ -85,11 +87,14 @@ Use `/release <version>` in Claude Code to run the full release workflow (bump v
 | `src/shared/shell_commands.rs` | tree-sitter-bash command view used by `command_analysis` |
 | `src/features/command_analysis/` | Command-level detection of the 2026 AUR attack shapes (see its CLAUDE.md) |
 | `src/features/committed_file_analysis/` | Committed executables, duplicate source arrays, hidden install scripts |
+| `src/features/update_analysis/` | Update vs installed version: ownership change + new root-time code gates |
+| `src/shared/update_baseline.rs` | Installed version, matching commit, changes since; maintainer memory |
+| `src/prebuild.rs` | `traur prebuild` (paru PreBuildCommand / makepkg wrapper) and `traur setup` |
 | `docs/research/aur-incidents-2026.md` | 2026 AUR incident research: techniques, indicators, sources |
 | `docs/assessment-2026-12.md` | Baseline assessment of v0.6.3 the 2026 hardening was measured against |
 | `examples/corpus_survey.rs` | Calibration tool: run the command parser over real package dirs |
 | `src/shared/config.rs` | User config: whitelist, ignored signals/categories |
-| `data/patterns.toml` | Regex pattern database (254 patterns). Total signals: 317 (pattern + hardcoded) |
+| `data/patterns.toml` | Regex pattern database (254 patterns). Total signals: 327 (pattern + hardcoded) |
 | `src/bench.rs` | Batch benchmark (parallel scan, retry, stats) |
 | `hook/traur.hook` | ALPM hook definition |
 | `hook/traur-hook.rs` | Hook binary (filters AUR pkgs, runs scans) |

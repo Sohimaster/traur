@@ -32,6 +32,19 @@ sudo install -Dm644 hook/traur.hook /usr/share/libalpm/hooks/traur.hook
 The hook binary is installed as `/usr/bin/traur-hook` by the package.
 For a manual install, run `sudo bash hook/configure-pacman-hook.sh` after copying the hook.
 
+## Pre-build scanning
+
+The hook runs after `makepkg` has built the package. `traur prebuild [DIR]`
+(src/prebuild.rs) scans before the build and exits 1 to stop it, with the
+same decisions as the hook (TRUSTED/OK continue, SKETCHY/SUSPICIOUS/Unknown
+ask on /dev/tty, MALICIOUS blocks unless `traur allow`). It is used as:
+
+- paru's `PreBuildCommand` (section `[bin]`), installed by `traur setup`;
+- `makepkg-wrapper.sh` for yay, which delegates to it.
+
+It runs `scan --dir` plus `coordinator::enrich_from_git` on the helper's clone,
+so the update check compares against the installed version.
+
 ## Design decisions
 
 - **Silent on clean**: TRUSTED/OK packages produce only a summary count. Detail is shown only for SKETCHY+ packages. No prompt when all packages are clean.
