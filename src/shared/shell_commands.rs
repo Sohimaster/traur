@@ -212,6 +212,332 @@ fn parse_inner(src: &str, heredoc_target: Option<&str>, depth: usize) -> ParsedS
     out
 }
 
+/// Rewrite a script so constants and one-command wrapper functions are
+/// expanded the way bash would expand them, line numbers unchanged.
+///
+/// `x=curl; $x u | sh`, `cmd=(curl -fsSL); "${cmd[@]}" u | sh`,
+/// `a=cu; b=rl; $a$b`, and `_dl() { curl -fsSL "$1"; }; _dl u | sh` all hide
+/// the program from every detector that reads command names. Only values
+/// that cannot change are used: a variable assigned exactly once to a
+/// literal, and a function whose whole body is one command with a literal
+/// name. Anything else is left as written.
+pub fn resolve_constants(src: &str) -> String {
+    if src.len() > MAX_PARSE_BYTES {
+        return src.to_string();
+    }
+    let mut parser = Parser::new();
+    if parser.set_language(&LANGUAGE).is_err() {
+        return src.to_string();
+    }
+    let Some(tree) = parser.parse(src, None) else {
+        return src.to_string();
+    };
+
+    let mut assigned: std::collections::HashMap<String, Option<String>> = Default::default();
+    let mut wrappers: Vec<(String, Vec<String>)> = Vec::new();
+    let mut stack = vec![tree.root_node()];
+    while let Some(n) = stack.pop() {
+        match n.kind() {
+            "variable_assignment" => {
+                if let Some(name) = n.child_by_field_name("name") {
+                    let name = text(name, src).to_string();
+                    let value = n.child_by_field_name("value").and_then(|v| literal_value(v, src));
+                    assigned
+                        .entry(name)
+                        .and_modify(|e| *e = None)
+                        .or_insert(value);
+                }
+            }
+            "function_definition" => {
+                if let (Some(name), Some(body)) = (n.child_by_field_name("name"), n.child_by_field_name("body"))
+                    && let Some(words) = single_command_words(body, src)
+                    && WRAPPED_WORTH_EXPANDING.contains(&basename(&words[0]))
+                {
+                    wrappers.push((text(name, src).to_string(), words));
+                }
+            }
+            _ => {}
+        }
+        let mut c = n.walk();
+        for child in n.children(&mut c) {
+            stack.push(child);
+        }
+    }
+
+    // Only values made of plain words can be pasted into a line without
+    // changing how the rest of it parses (a regex constant full of `|` and
+    // `(` would not survive).
+    let constants: Vec<(String, String)> = assigned
+        .into_iter()
+        .filter_map(|(k, v)| Some((k, v?)))
+        .filter(|(_, v)| {
+            !v.is_empty()
+                && v.split(' ').all(|w| {
+                    !w.is_empty()
+                        && w.chars().all(|c| c.is_ascii_alphanumeric() || "_./:@%+=,~-".contains(c))
+                })
+        })
+        .collect();
+    if constants.is_empty() && wrappers.is_empty() {
+        return src.to_string();
+    }
+
+    let mut out = String::with_capacity(src.len());
+    for line in src.split_inclusive('\n') {
+        let mut l = line.to_string();
+        for (name, value) in &constants {
+            for form in [
+                format!("\"${{{name}[@]}}\""),
+                format!("\"${{{name}[*]}}\""),
+                format!("\"${{{name}}}\""),
+                format!("\"${name}\""),
+                format!("${{{name}[@]}}"),
+                format!("${{{name}[*]}}"),
+                format!("${{{name}}}"),
+            ] {
+                if l.contains(&form) {
+                    l = l.replace(&form, value);
+                }
+            }
+        }
+        if !constants.is_empty() {
+            l = replace_bare_vars(&l, &constants);
+        }
+        for (name, words) in &wrappers {
+            l = expand_wrapper_calls(&l, name, words);
+        }
+        out.push_str(&l);
+    }
+    out
+}
+
+/// Programs whose one-line wrapper functions are expanded. Wrapping a
+/// harmless helper (`msg() { printf …; }`) hides nothing, and leaving it
+/// alone avoids rewriting lines that carry long quoted messages.
+const WRAPPED_WORTH_EXPANDING: &[&str] = &[
+    "curl", "wget", "aria2c", "fetch", "git", "npm", "npx", "pnpm", "yarn", "bun", "bunx",
+    "pip", "pip3", "pipx", "gem", "cargo", "go", "sh", "bash", "dash", "zsh", "ksh", "python",
+    "python2", "python3", "perl", "ruby", "node", "nodejs", "php", "lua", "eval", "source",
+    "sudo", "doas", "pkexec", "run0", "su", "base64", "xxd", "openssl", "setsid", "nohup",
+];
+
+/// Split call arguments the way the shell would, up to the first unquoted
+/// command separator. Returns the words and the byte length consumed, or
+/// `None` when quoting does not close on this line.
+fn split_call_args(s: &str) -> Option<(Vec<String>, usize)> {
+    let mut words = Vec::new();
+    let mut cur = String::new();
+    let mut in_word = false;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    for (i, c) in s.char_indices() {
+        if escaped {
+            cur.push(c);
+            escaped = false;
+            continue;
+        }
+        match quote {
+            Some(q) => {
+                if c == q {
+                    quote = None;
+                } else if c == '\\' && q == '"' {
+                    escaped = true;
+                }
+                cur.push(c);
+            }
+            None => match c {
+                '\\' => {
+                    escaped = true;
+                    cur.push(c);
+                    in_word = true;
+                }
+                '"' | '\'' => {
+                    quote = Some(c);
+                    cur.push(c);
+                    in_word = true;
+                }
+                '|' | ';' | '&' | ')' | '\n' => {
+                    if in_word {
+                        words.push(std::mem::take(&mut cur));
+                    }
+                    return Some((words, i));
+                }
+                c if c.is_whitespace() => {
+                    if in_word {
+                        words.push(std::mem::take(&mut cur));
+                        in_word = false;
+                    }
+                }
+                _ => {
+                    cur.push(c);
+                    in_word = true;
+                }
+            },
+        }
+    }
+    if quote.is_some() || escaped {
+        return None;
+    }
+    if in_word {
+        words.push(cur);
+    }
+    Some((words, s.len()))
+}
+
+/// A literal assignment value: no expansions or substitutions, one line.
+fn literal_value(v: Node, src: &str) -> Option<String> {
+    let raw = text(v, src);
+    if raw.contains('$') || raw.contains('`') || raw.contains('\n') {
+        return None;
+    }
+    match v.kind() {
+        "word" | "string" | "raw_string" | "number" => Some(decode_word(v, src).text),
+        "array" => {
+            let mut c = v.walk();
+            let items: Vec<String> = v.named_children(&mut c).map(|e| decode_word(e, src).text).collect();
+            (!items.is_empty()).then(|| items.join(" "))
+        }
+        _ => None,
+    }
+}
+
+/// Words of a function body that is exactly one simple command with a
+/// literal name: `{ curl -fsSL "$1"; }`.
+fn single_command_words(body: Node, src: &str) -> Option<Vec<String>> {
+    let mut c = body.walk();
+    let stmts: Vec<Node> = body.named_children(&mut c).filter(|n| n.kind() != "comment").collect();
+    let [only] = stmts.as_slice() else { return None };
+    if only.kind() != "command" {
+        return None;
+    }
+    let name_node = only.child_by_field_name("name")?;
+    let word = name_node.named_child(0).unwrap_or(name_node);
+    if word.kind() != "word" {
+        return None;
+    }
+    let mut words = vec![text(word, src).to_string()];
+    let mut ac = only.walk();
+    for arg in only.children_by_field_name("argument", &mut ac) {
+        words.push(text(arg, src).to_string());
+    }
+    Some(words)
+}
+
+/// `$name` references, read left to right with the longest identifier, so
+/// `$a$b` and `$ab` resolve independently of the order constants are known in.
+fn replace_bare_vars(line: &str, constants: &[(String, String)]) -> String {
+    if !line.contains('$') {
+        return line.to_string();
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(pos) = rest.find('$') {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + 1..];
+        let ident_len = after
+            .char_indices()
+            .take_while(|(i, c)| c.is_ascii_alphabetic() || *c == '_' || (*i > 0 && c.is_ascii_digit()))
+            .count();
+        let ident = &after[..ident_len];
+        match constants.iter().find(|(n, _)| n == ident) {
+            Some((_, value)) if ident_len > 0 => out.push_str(value),
+            _ => {
+                out.push('$');
+                out.push_str(ident);
+            }
+        }
+        rest = &after[ident_len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Positional reference a wrapper body passes through: `"$1"`, `${2}`, `"$@"`.
+fn positional(word: &str) -> Option<Option<usize>> {
+    let w = word.trim_matches('"');
+    match w {
+        "$@" | "$*" | "${@}" | "${*}" => Some(None),
+        _ => {
+            let inner = w.strip_prefix("${").and_then(|s| s.strip_suffix('}')).or_else(|| w.strip_prefix('$'))?;
+            let n: usize = inner.parse().ok()?;
+            (1..=9).contains(&n).then_some(Some(n))
+        }
+    }
+}
+
+/// Replace calls of wrapper `name` in command position with its body,
+/// substituting the call's arguments for `$1`..`$9` and `$@`.
+fn expand_wrapper_calls(line: &str, name: &str, body: &[String]) -> String {
+    let trimmed = line.trim_start();
+    // The definition itself, and `function name`.
+    if trimmed.starts_with(&format!("{name}()"))
+        || trimmed.starts_with(&format!("{name} ()"))
+        || trimmed.starts_with(&format!("function {name}"))
+    {
+        return line.to_string();
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    let mut at_command_start = true;
+    while i < line.len() {
+        let Some(c) = line[i..].chars().next() else { break };
+        let cl = c.len_utf8();
+        if at_command_start
+            && line[i..].starts_with(name)
+            && line[i + name.len()..].chars().next().is_none_or(|n| n.is_whitespace() || matches!(n, ';' | '|' | '&' | ')'))
+        {
+            // Call arguments run to the next unquoted command separator.
+            let args_start = i + name.len();
+            let Some((args, consumed)) = split_call_args(&line[args_start..]) else {
+                return line.to_string();
+            };
+            let args_end = args_start + consumed;
+            let mut words = Vec::new();
+            for w in body {
+                match positional(w) {
+                    Some(None) => words.extend(args.iter().cloned()),
+                    Some(Some(n)) => {
+                        if let Some(a) = args.get(n - 1) {
+                            words.push(a.clone());
+                        }
+                    }
+                    None => words.push(w.clone()),
+                }
+            }
+            out.push_str(&words.join(" "));
+            out.push(' ');
+            i = args_end;
+            at_command_start = false;
+            continue;
+        }
+        out.push(c);
+        if matches!(c, '|' | ';' | '&' | '(' | '{') {
+            at_command_start = true;
+        } else if !c.is_whitespace() {
+            at_command_start = false;
+            // `then`, `do`, `else` are followed by a command.
+            let word_end = line[i..].find(char::is_whitespace).map(|p| i + p);
+            if let Some(end) = word_end
+                && matches!(&line[i..end], "then" | "do" | "else")
+            {
+                out.push_str(&line[i + cl..end]);
+                i = end;
+                at_command_start = true;
+                continue;
+            }
+            // Skip the rest of a non-command word.
+            let skip_to = line[i + cl..]
+                .find(|ch: char| ch.is_whitespace() || matches!(ch, '|' | ';' | '&' | '(' | ')' | '{'))
+                .map_or(line.len(), |p| i + cl + p);
+            out.push_str(&line[i + cl..skip_to]);
+            i = skip_to;
+            continue;
+        }
+        i += cl;
+    }
+    out
+}
+
 /// Loop variables and the literal values they iterate over.
 fn for_bindings(root: Node, src: &str) -> Vec<(String, Vec<String>)> {
     let mut out = Vec::new();

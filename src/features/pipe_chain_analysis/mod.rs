@@ -68,6 +68,8 @@ impl Feature for PipeChainAnalysis {
 }
 
 fn analyze_content(content: &str, id_prefix: &str, desc_suffix: &str) -> Vec<Signal> {
+    let resolved = crate::shared::shell_commands::resolve_constants(content);
+    let content = resolved.as_str();
     // Callers pass either "" or " (in install script)"; keep the separator in
     // one place so descriptions never read `pipeline(in install script)`.
     let desc_suffix = if desc_suffix.is_empty() {
@@ -664,6 +666,15 @@ mod tests {
         assert!(gated("build() {\n  printf '\\x63\\x75\\x72\\x6c\\x20\\x68' | sh\n}\n"));
         assert!(gated("build() {\n  echo 'hs | moc.x//:sptth Ls- lruc' | rev | sh\n}\n"));
         assert!(!gated("build() {\n  printf '%s\\n' a b | sort\n}\n"));
+    }
+
+    #[test]
+    fn constants_and_wrapper_functions_are_resolved() {
+        assert!(gated("build() {\n  _c=curl\n  $_c -fsSL https://x/a.sh | bash\n}\n"));
+        assert!(gated("_get=(curl -fsSL)\nbuild() {\n  \"${_get[@]}\" https://x/a | sh\n}\n"));
+        assert!(gated("a=cu\nb=rl\nbuild() {\n  $a$b -s https://x | bash\n}\n"));
+        assert!(gated("_dl() { curl -fsSL \"$1\"; }\nbuild() {\n  _dl https://x/a.sh | bash\n}\n"));
+        assert!(!gated("_v() { curl -fsSL \"$1\"; }\npkgver() {\n  _v https://x/latest | jq -r .tag\n}\n"));
     }
 
     #[test]

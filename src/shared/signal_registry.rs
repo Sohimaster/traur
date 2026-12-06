@@ -104,6 +104,13 @@ fn hardcoded_signals() -> Vec<SignalDef> {
         ("SA-DATA-BLOB-BASE64", Pkgbuild, 50, "Embedded long base64 string (possible encoded payload)", false),
         ("SA-HIGH-ENTROPY-HEREDOC", Pkgbuild, 55, "Heredoc with high entropy content", false),
         ("SA-BINARY-DOWNLOAD-NOCOMPILE", Pkgbuild, 60, "Downloads file and chmod +x with no compilation step", false),
+        // eval_analysis
+        ("P-EVAL-EXPANSION", Pkgbuild, 0, "eval of a variable expansion (fact, no risk)", false),
+        ("SA-EVAL-SUBST-EXEC", Pkgbuild, 95, "eval of a command substitution that downloads or decodes code", true),
+        ("SA-EVAL-SUBST", Pkgbuild, 35, "eval of a command substitution with an unrecognised source", false),
+        ("SA-EVAL-DYNAMIC", Pkgbuild, 15, "eval of a dynamically built argument", false),
+        // install_script_analysis
+        ("P-INSTALL-UNRESOLVED", Pkgbuild, 50, "install= names a file that was not found; its contents were not analysed", false),
         // pipe_chain_analysis
         ("SA-PIPE-DOWNLOAD-EXEC", Pkgbuild, 95, "Downloaded content piped into an interpreter that executes it", true),
         ("SA-PIPE-DECODE-EXEC", Pkgbuild, 90, "Decoded content piped into an interpreter that executes it", true),
@@ -142,7 +149,10 @@ fn hardcoded_signals() -> Vec<SignalDef> {
 
 /// Check if a signal ID is known (either exact match or IS-prefixed variant).
 pub fn is_known_signal(id: &str) -> bool {
-    let base = id.strip_prefix("IS-").unwrap_or(id);
+    let base = id
+        .strip_prefix("IS-")
+        .or_else(|| id.strip_prefix("LS-"))
+        .unwrap_or(id);
     all_signal_definitions().iter().any(|d| d.id == base)
 }
 
