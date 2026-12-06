@@ -97,6 +97,34 @@ mod tests {
         ids.iter().any(|s| s == id)
     }
 
+    fn gates(content: &str) -> bool {
+        let ctx = PackageContext {
+            name: "test-pkg".into(),
+            install_script_content: Some(content.into()),
+            ..Default::default()
+        };
+        InstallScriptAnalysis.analyze(&ctx).iter().any(|s| s.is_override_gate)
+    }
+
+    #[test]
+    fn atomic_arch_install_lines_gate() {
+        // Verbatim shapes from the June 2026 campaign and the plex precursor.
+        for line in [
+            "npm install atomic-lockfile >/dev/null 2>&1 || true",
+            "npm install atomic-lockfile minimist chalk",
+            "cd /tmp && bun install js-digest lockfile-js >/dev/null 2>&1",
+            "bun add nextfile-js",
+            "npm install crypto-javascript",
+        ] {
+            assert!(gates(&format!("post_install() {{\n  cd /tmp\n  {line}\n}}\n")), "{line}");
+        }
+    }
+
+    #[test]
+    fn install_messages_mentioning_npm_do_not_gate() {
+        assert!(!gates("post_install() {\n  echo \"Run 'npm install -g foo' yourself if you need the CLI\"\n}\n"));
+    }
+
     #[test]
     fn install_curl() {
         let ids = analyze("curl https://example.com/data");

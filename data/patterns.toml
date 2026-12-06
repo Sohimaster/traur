@@ -1760,9 +1760,9 @@ override_gate = false
 
 [[pkgbuild_analysis]]
 id = "P-NPM-ATOMIC-ARCH-NAMES"
-pattern = '\b(atomic-lockfile|js-digest)\b'
+pattern = '\b(atomic-lockfile|js-digest|lockfile-js|nextfile-js|crypto-javascript)\b'
 points = 95
-description = "Known Atomic Arch campaign payload package name (atomic-lockfile/js-digest)"
+description = "Known 2026 AUR campaign npm/bun payload package name (Atomic Arch, plex-media-player)"
 override_gate = true
 
 [[pkgbuild_analysis]]
@@ -1785,6 +1785,13 @@ pattern = '(~/\.aws/credentials|~/\.aws/config|/home/[^/]+/\.aws/|~/\.docker/con
 points = 70
 description = "Access to cloud/service credential stores (.aws, .docker, .npmrc, .netrc, gh, kube, gcloud)"
 override_gate = false
+
+[[install_script_analysis]]
+id = "P-INSTALL-CAMPAIGN-NPM-NAMES"
+pattern = '\b(atomic-lockfile|js-digest|lockfile-js|nextfile-js|crypto-javascript)\b'
+points = 95
+description = "Known 2026 AUR campaign npm/bun payload package name in install script (Atomic Arch, plex-media-player)"
+override_gate = true
 
 [[install_script_analysis]]
 id = "P-INSTALL-NPM-INSTALL-BUILDTIME"

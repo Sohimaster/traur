@@ -113,7 +113,11 @@ pub fn read_repo_files(package_name: &str, repo_path: &std::path::Path) -> RepoF
             pkgbuild_content: loaded.context.pkgbuild_content,
             install_script_content: loaded.context.install_script_content,
             local_sources: loaded.context.local_sources,
-            committed_files: loaded.context.committed_files,
+            committed_files: if repo_path.join(".git").exists() {
+                crate::shared::local_scan::tracked_files(repo_path)
+            } else {
+                loaded.context.committed_files
+            },
             incomplete: Vec::new(),
         },
         // No PKGBUILD means nothing was analysed. This must not become a
@@ -221,7 +225,10 @@ pub fn scan_pkgbuild(name: &str, pkgbuild_content: &str) -> ScanResult {
 /// engines therefore run over it, with an `LS-` prefix so reports say where the
 /// finding came from. A `.install`-shape file is not special-cased: the region
 /// scanner follows function bodies and the whole-file fallback covers the rest.
-fn analyze_local_source(source: &crate::shared::local_scan::LocalSource) -> Vec<crate::shared::scoring::Signal> {
+fn analyze_local_source(
+    source: &crate::shared::local_scan::LocalSource,
+    pkgbuild: Option<&str>,
+) -> Vec<crate::shared::scoring::Signal> {
     use crate::shared::scoring::SignalCategory;
 
     let mut signals = Vec::new();
@@ -255,6 +262,35 @@ fn analyze_local_source(source: &crate::shared::local_scan::LocalSource) -> Vec<
         pkgbuild_content: Some(content.clone()),
         ..Default::default()
     };
+    // Command-level checks. An ALPM `.hook` runs its `Exec` line as root at
+    // transaction time, which is install-time; anything else committed is a
+    // build helper.
+    let command_signals = if source.name.ends_with(".hook") {
+        let exec_lines: String = content
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("Exec"))
+            .filter_map(|l| l.trim_start().strip_prefix('='))
+            .map(|l| format!("{}\n", l.trim()))
+            .collect();
+        // Hook Exec lines are top-level by nature; wrap them so the top-level
+        // check does not fire on the hook format itself.
+        crate::features::command_analysis::analyze_install_text(
+            &format!("hook_exec() {{\n{exec_lines}}}\n"),
+            "LS-",
+            "",
+        )
+    } else if is_shell_source(source, pkgbuild) {
+        crate::features::command_analysis::analyze_build_text(content, "LS-")
+    } else {
+        // Patches, desktop files, units, Python: not shell, so a shell parse
+        // of them would be noise.
+        Vec::new()
+    };
+    for mut sig in command_signals {
+        sig.description = format!("{} (in local source file {})", sig.description, source.name);
+        signals.push(sig);
+    }
+
     let composed: [Box<dyn crate::features::Feature>; 2] = [
         Box::new(crate::features::eval_analysis::EvalAnalysis),
         Box::new(crate::features::pipe_chain_analysis::PipeChainAnalysis),
@@ -272,6 +308,27 @@ fn analyze_local_source(source: &crate::shared::local_scan::LocalSource) -> Vec<
     }
 
     signals
+}
+
+/// Whether a committed source file is shell that makepkg or the PKGBUILD runs.
+fn is_shell_source(source: &crate::shared::local_scan::LocalSource, pkgbuild: Option<&str>) -> bool {
+    let name = source.name.rsplit('/').next().unwrap_or(&source.name);
+    if name.ends_with(".sh") || name.ends_with(".bash") {
+        return true;
+    }
+    if let Some(shebang) = source.content.lines().next().and_then(|l| l.strip_prefix("#!")) {
+        return ["sh", "bash", "dash", "zsh", "ksh"]
+            .iter()
+            .any(|s| shebang.split(['/', ' ']).any(|w| w == *s));
+    }
+    // A file the PKGBUILD sources (`source "$srcdir/config"`, `. ./config`).
+    pkgbuild.is_some_and(|p| {
+        crate::shared::shell_commands::parse(p).commands.iter().any(|c| {
+            let (eff, args, _) = c.effective();
+            matches!(eff.as_str(), "source" | ".")
+                && args.first().is_some_and(|a| a.rsplit('/').next() == Some(name))
+        })
+    })
 }
 
 /// Run all registered features against the context and compute a score.
@@ -294,7 +351,7 @@ pub fn run_analysis_with_config(
     }
 
     for source in &ctx.local_sources {
-        all_signals.extend(analyze_local_source(source));
+        all_signals.extend(analyze_local_source(source, ctx.pkgbuild_content.as_deref()));
     }
 
     // A declaration in the PKGBUILD can turn a lifecycle capability into a

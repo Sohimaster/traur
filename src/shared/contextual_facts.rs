@@ -26,16 +26,19 @@ static JS_TOOL_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(npm|pnpm|bun|yarn|corepack|nodejs|deno)\b").unwrap());
 
 /// Signals that describe a build-time JavaScript dependency install.
-const JS_INSTALL_SIGNALS: &[&str] = &[
-    "P-NPM-INSTALL-BUILDTIME",
-    "P-INSTALL-NPM-INSTALL-BUILDTIME",
-];
+///
+/// Only the PKGBUILD build-surface signal is listed. An install-time package
+/// install (`.install`, an ALPM hook) is never explained by a declaration:
+/// Atomic Arch added nodejs/npm/bun to `depends` precisely so it would look
+/// declared.
+const JS_INSTALL_SIGNALS: &[&str] = &["P-NPM-INSTALL-BUILDTIME"];
 
 /// Signals that stay suspicious even when a JS toolchain is declared, because
 /// they fetch code from outside `source=()`.
 const JS_REMOTE_SIGNALS: &[&str] = &[
     "P-NPM-REMOTE-TARBALL",
     "P-NPM-ATOMIC-ARCH-NAMES",
+    "P-INSTALL-CAMPAIGN-NPM-NAMES",
     "G-DOWNLOAD-NODE",
 ];
 
@@ -61,7 +64,12 @@ pub fn apply(ctx: &PackageContext, signals: &mut [Signal]) {
 
         // A declared npm/pnpm/bun build dependency makes the install a fact.
         // A remote tarball or a known campaign package name keeps it scored.
-        if JS_INSTALL_SIGNALS.contains(&base) && declares_js_toolchain && !has_remote_install {
+        let install_surface = signal.id.starts_with("IS-");
+        if JS_INSTALL_SIGNALS.contains(&base)
+            && !install_surface
+            && declares_js_toolchain
+            && !has_remote_install
+        {
             signal.role = crate::shared::scoring::SignalRole::Fact;
             signal.description.push_str(
                 " (declared in makedepends; treated as a declared build dependency)",
@@ -171,13 +179,23 @@ mod tests {
     }
 
     #[test]
-    fn install_script_prefix_is_understood() {
-        let mut signals = vec![sig("IS-P-NPM-INSTALL-BUILDTIME")];
-        apply(
-            &ctx("makedepends=('npm')\nbuild() { :; }\n"),
-            &mut signals,
-        );
-        assert_eq!(signals[0].role, SignalRole::Fact);
+    fn install_time_package_install_is_never_a_fact() {
+        // Atomic Arch (June 2026) put nodejs/npm/bun in depends precisely so
+        // the install-time `npm install` looked declared. A declaration
+        // explains a build step against the package's own tree; it never
+        // explains fetching a third-party package as root after install.
+        for id in [
+            "P-INSTALL-NPM-INSTALL-BUILDTIME",
+            "IS-P-NPM-INSTALL-BUILDTIME",
+            "LS-P-INSTALL-NPM-INSTALL-BUILDTIME",
+        ] {
+            let mut signals = vec![sig(id)];
+            apply(
+                &ctx("depends=('nodejs' 'npm' 'bun')\nmakedepends=('npm')\n"),
+                &mut signals,
+            );
+            assert_eq!(signals[0].role, SignalRole::Capability, "{id}");
+        }
     }
 
     #[test]

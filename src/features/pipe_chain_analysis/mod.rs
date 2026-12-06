@@ -26,7 +26,7 @@ const POINTS_DECODE_EXEC: u32 = 90;
 const POINTS_EXFIL: u32 = 95;
 
 /// Programs that fetch remote content.
-const DOWNLOADERS: &[&str] = &[
+pub(crate) const DOWNLOADERS: &[&str] = &[
     "curl", "wget", "aria2c", "lwp-download", "lwp-request", "fetch", "tftp", "nc", "ncat",
     "socat",
 ];
@@ -301,7 +301,7 @@ fn args_after<'a>(stage: &'a str, prog: &str) -> Vec<&'a str> {
 }
 
 /// Whether a downloader stage writes the fetched body to stdout.
-fn downloads_to_stdout(stage: &str, prog: &str) -> bool {
+pub(crate) fn downloads_to_stdout(stage: &str, prog: &str) -> bool {
     let args = args_after(stage, prog);
     match prog {
         "curl" => {

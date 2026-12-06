@@ -1,6 +1,8 @@
 pub mod aur_comments_analysis;
 pub mod bin_source_verification;
 pub mod checksum_analysis;
+pub mod command_analysis;
+pub mod committed_file_analysis;
 pub mod eval_analysis;
 pub mod git_history_analysis;
 pub mod github_stars;
@@ -41,6 +43,8 @@ pub fn all_features() -> Vec<Box<dyn Feature>> {
         Box::new(shell_analysis::ShellAnalysis),
         Box::new(eval_analysis::EvalAnalysis),
         Box::new(pipe_chain_analysis::PipeChainAnalysis),
+        Box::new(command_analysis::CommandAnalysis),
+        Box::new(committed_file_analysis::CommittedFileAnalysis),
         Box::new(gtfobins_analysis::GtfobinsAnalysis),
         Box::new(bin_source_verification::BinSourceVerification),
         Box::new(malicious_list::MaliciousListAnalysis),

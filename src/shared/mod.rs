@@ -14,5 +14,6 @@ pub mod output;
 pub mod patterns;
 pub mod regions;
 pub mod scoring;
+pub mod shell_commands;
 pub mod shell_normalize;
 pub mod signal_registry;
