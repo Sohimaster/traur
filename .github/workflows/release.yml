@@ -17,6 +17,10 @@ on:
 
 permissions:
   contents: write
+  # Build provenance: lets anyone verify a release tarball was built here,
+  # from this repository's tag, and not by an impersonating fork.
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -79,6 +83,11 @@ jobs:
           sha256sum "$archive" | tee "$archive.sha256"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.package.outputs.archive }}
 
       - name: Attach artifacts to the release
         env:
