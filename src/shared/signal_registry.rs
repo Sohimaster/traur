@@ -71,6 +71,7 @@ fn hardcoded_signals() -> Vec<SignalDef> {
         // bin_source_verification
         ("B-BIN-GITHUB-ORG-MISMATCH", Behavioral, 50, "-bin package source downloads from different GitHub org than upstream", false),
         ("B-BIN-DOMAIN-MISMATCH", Behavioral, 30, "-bin package source downloads from different domain than upstream", false),
+        ("B-BIN-FOREIGN-CODE-EXEC", Behavioral, 95, "-bin package runs code from a git source owned by a different GitHub org than upstream (CHAOS RAT shape)", true),
         // git_history_analysis
         ("T-SINGLE-COMMIT", Temporal, 20, "Git history has only 1 commit", false),
         ("T-NEW-PACKAGE", Temporal, 25, "Package is very new (< 7 days old)", false),
