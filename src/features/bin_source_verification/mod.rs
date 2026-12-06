@@ -209,9 +209,13 @@ fn git_source_dir(content: &str, resolved_url: &str) -> Option<String> {
 /// a relative program after `cd patches` in the same function.
 fn runs_from_dir(content: &str, dir: &str) -> Option<String> {
     use crate::shared::shell_commands;
+    // Interpreters running a script from the checkout. Build systems
+    // (`make`, `cmake`) are left out: a -bin package building a library from
+    // another org (pyrite64-bin builds libdragon) is unusual but not the
+    // CHAOS shape, and keeps the non-gating org-mismatch signal.
     const RUNNERS: &[&str] = &[
         "sh", "bash", "dash", "zsh", "python", "python2", "python3", "perl", "ruby", "node",
-        "nodejs", "php", "lua", "source", ".", "make", "cmake", "meson", "ninja",
+        "nodejs", "php", "lua", "source", ".",
     ];
     let in_dir = |p: &str| {
         let p = p.trim_matches('"');

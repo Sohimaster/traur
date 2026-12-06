@@ -447,9 +447,16 @@ pub(crate) fn decoder_is_decoding(stage: &str, prog: &str) -> bool {
 /// Matches each path both with and without its trailing slash, because
 /// `/root/.ssh` (no slash) is as common as `~/.ssh/keys`.
 fn reads_credentials(stage: &str) -> bool {
+    // A path component, not a substring of a host name: `ftp.mozilla.org`
+    // is not `~/.mozilla`.
+    let at_component = |needle: &str| {
+        stage.match_indices(needle).any(|(i, _)| {
+            !stage[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_')
+        })
+    };
     CREDENTIAL_PATHS.iter().any(|p| {
         let bare = p.trim_end_matches('/');
-        stage.contains(p) || (!bare.is_empty() && stage.contains(bare))
+        at_component(p) || (!bare.is_empty() && at_component(bare))
     })
 }
 
@@ -715,6 +722,14 @@ mod tests {
     fn encode_direction_is_not_a_decode() {
         let got = ids("build() {\n  echo hi | base64 | sh\n}\n");
         assert!(got.is_empty(), "{got:?}");
+    }
+
+    #[test]
+    fn host_names_are_not_credential_paths() {
+        assert!(!reads_credentials("wget -qO- http://ftp.mozilla.org/pub/x.checksums"));
+        assert!(!reads_credentials("curl -Ssf https://archive.mozilla.org/pub/firefox/"));
+        assert!(reads_credentials("tar c ~/.mozilla/firefox"));
+        assert!(reads_credentials("cat /root/.ssh/id_rsa"));
     }
 
     #[test]

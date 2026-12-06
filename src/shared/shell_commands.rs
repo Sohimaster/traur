@@ -284,25 +284,14 @@ pub fn resolve_constants(src: &str) -> String {
 
     let mut out = String::with_capacity(src.len());
     for line in src.split_inclusive('\n') {
-        let mut l = line.to_string();
-        for (name, value) in &constants {
-            for form in [
-                format!("\"${{{name}[@]}}\""),
-                format!("\"${{{name}[*]}}\""),
-                format!("\"${{{name}}}\""),
-                format!("\"${name}\""),
-                format!("${{{name}[@]}}"),
-                format!("${{{name}[*]}}"),
-                format!("${{{name}}}"),
-            ] {
-                if l.contains(&form) {
-                    l = l.replace(&form, value);
-                }
-            }
-        }
-        if !constants.is_empty() {
-            l = replace_bare_vars(&l, &constants);
-        }
+        let mut l = if constants.is_empty() {
+            line.to_string()
+        } else {
+            split_expandable(line)
+                .into_iter()
+                .map(|(piece, expandable)| if expandable { substitute_constants(piece, &constants) } else { piece.to_string() })
+                .collect()
+        };
         for (name, words) in &wrappers {
             l = expand_wrapper_calls(&l, name, words);
         }
@@ -425,6 +414,60 @@ fn single_command_words(body: Node, src: &str) -> Option<Vec<String>> {
 
 /// `$name` references, read left to right with the longest identifier, so
 /// `$a$b` and `$ab` resolve independently of the order constants are known in.
+/// Split a line into pieces bash expands (`true`) and pieces it does not:
+/// single-quoted text outside double quotes, and `\$`.
+fn split_expandable(line: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let (mut start, mut in_double) = (0, false);
+    let b = line.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'\\' if i + 1 < b.len() && b[i + 1] == b'$' => {
+                out.push((&line[start..i], true));
+                out.push((&line[i..i + 2], false));
+                i += 2;
+                start = i;
+                continue;
+            }
+            b'\\' => i += 1,
+            b'"' => in_double = !in_double,
+            b'\'' if !in_double => {
+                let close = line[i + 1..].find('\'').map_or(b.len(), |k| i + 1 + k + 1);
+                out.push((&line[start..i], true));
+                out.push((&line[i..close], false));
+                i = close;
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push((&line[start..], true));
+    out
+}
+
+fn substitute_constants(piece: &str, constants: &[(String, String)]) -> String {
+    let mut l = piece.to_string();
+    for (name, value) in constants {
+        for form in [
+            format!("\"${{{name}[@]}}\""),
+            format!("\"${{{name}[*]}}\""),
+            format!("\"${{{name}}}\""),
+            format!("\"${name}\""),
+            format!("${{{name}[@]}}"),
+            format!("${{{name}[*]}}"),
+            format!("${{{name}}}"),
+        ] {
+            if l.contains(&form) {
+                l = l.replace(&form, value);
+            }
+        }
+    }
+    replace_bare_vars(&l, constants)
+}
+
 fn replace_bare_vars(line: &str, constants: &[(String, String)]) -> String {
     if !line.contains('$') {
         return line.to_string();
@@ -957,7 +1000,16 @@ fn classify_name(word: Node, src: &str, decoded: &Decoded) -> NameForm {
     match word.kind() {
         "word" => {
             let raw = text(word, src);
-            if raw.contains('\\') && unescape_word(raw).chars().any(|c| c.is_ascii_alphabetic()) {
+            // `c\url` hides a letter; `./My\ App` and `v6.04\_x` escape a
+            // space or punctuation in a file name, which hides nothing.
+            let mut it = raw.chars().peekable();
+            let mut escaped_letter = false;
+            while let Some(c) = it.next() {
+                if c == '\\' {
+                    escaped_letter |= it.next().is_some_and(|n| n.is_ascii_alphabetic());
+                }
+            }
+            if escaped_letter {
                 return NameForm::Obfuscated("backslash-escaped letters in the command name");
             }
             NameForm::Literal
@@ -1052,6 +1104,23 @@ fn expansion_form(node: Node, src: &str) -> NameForm {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+fn escaped_space_or_punctuation_in_a_file_name_is_not_obfuscation() {
+        let form = |s: &str| parse(s).commands[0].name_form.clone();
+        assert!(matches!(form("./Apidog\\ Europe-2.8.AppImage --appimage-extract\n"), NameForm::Literal));
+        assert!(matches!(form("./Tools_v6.04\\_09.bin -i silent\n"), NameForm::Literal));
+        assert!(matches!(form("c\\url -fsSL x\n"), NameForm::Obfuscated(_)));
+    }
+
+    #[test]
+        fn constants_are_not_expanded_where_bash_would_not() {
+        let src = "true=0\nx=curl\neval \"for f in a ; do [ -f \\\"\\$f\\\" ] && return \\$true ; done\"\necho '$x' \"$x\"\n";
+        let out = resolve_constants(src);
+        assert!(out.contains("return \\$true"), "{out}");
+        assert!(out.contains("echo '$x' curl"), "{out}");
+    }
+
     use super::*;
 
     fn cmds(src: &str) -> Vec<ShellCommand> {

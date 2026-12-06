@@ -360,7 +360,16 @@ fn analyze_local_source(
             "",
         )
     } else if is_shell_source(source, pkgbuild) {
-        crate::features::command_analysis::analyze_build_text(content, "LS-")
+        let mut sigs = crate::features::command_analysis::analyze_build_text(content, "LS-");
+        // A committed script the build neither runs nor sources is shipped
+        // (an rc script, a launcher): `su` or `gem install` in it happens at
+        // run time, so "during makepkg" would be false.
+        if let Some(pb) = pkgbuild
+            && !crate::features::command_analysis::build_runs(&source.name, pb)
+        {
+            sigs.retain(|s| !matches!(s.id.as_str(), "LS-SA-PRIV-ESC-IN-BUILD" | "LS-SA-GLOBAL-PKG-INSTALL"));
+        }
+        sigs
     } else if let Some(pb) = pkgbuild {
         // Not shell, so a shell parse would be noise. A Python/Perl/JS helper
         // the build runs is still checked for fetching or decoding code and
@@ -593,6 +602,15 @@ mod tests {
     fn local_gates(name: &str, content: &str, pkgbuild: &str) -> bool {
         let src = crate::shared::local_scan::LocalSource { name: name.into(), content: content.into() };
         analyze_local_source(&src, Some(pkgbuild)).iter().any(|s| s.is_override_gate)
+    }
+
+    #[test]
+    fn su_in_a_shipped_rc_script_is_not_privilege_escalation_in_the_build() {
+        let rc = "#!/bin/bash\nSU=/bin/su\nstart() {\n  $SU -s /bin/bash oracle -c \"lsnrctl start\"\n}\n";
+        let shipped = "pkgname=x\nsource=(oracle-xe)\npackage() {\n  install -Dm755 oracle-xe \"$pkgdir/etc/rc.d/oracle-xe\"\n}\n";
+        assert!(!local_gates("oracle-xe", rc, shipped));
+        let run = "pkgname=x\nsource=(oracle-xe)\nbuild() {\n  bash oracle-xe\n}\n";
+        assert!(local_gates("oracle-xe", rc, run));
     }
 
     #[test]
