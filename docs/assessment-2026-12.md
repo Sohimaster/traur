@@ -160,3 +160,25 @@ inline-program cases and #39 would bring SKETCHY+ to ~1.4% and MALICIOUS to 0.
     `perl -e`, `node -e`, `awk '<prog>'` read piped input as data. The sink should be treated
     as executing its input only when the inline program contains `exec`/`eval`/`system`/
     `compile`/`require` of stdin, or when no inline program is given.
+
+## After the 2026 hardening (branch `harden-2026-incidents`)
+
+Measured 2026-12-06 with the same binaries and inputs.
+
+| Measure | v0.6.3 | After |
+|---|---|---|
+| 2026 incident probes reaching MALICIOUS | 0 / 17 | 16 / 17 (CHAOS RAT git source needs live metadata) |
+| Real `storageexplorer-bin` malicious revision | 100 TRUSTED | MALICIOUS (`P-COMMITTED-EXECUTABLE`) |
+| Offline benign sweep (672 packages): MALICIOUS outside the compromise list | — | 1 (`tensamin-git`, real `sudo npm i -g` in build) |
+| Live bench, 300 most recent packages (`--jobs 3`, 0 clone failures) | — | 285 TRUSTED, 12 OK, 2 SKETCHY, 0 SUSPICIOUS, 1 MALICIOUS |
+
+Live bench flags, reviewed by hand:
+
+| Package | Tier | Cause |
+|---|---|---|
+| `codenomad-bin` | MALICIOUS | `B-MALICIOUS-LIST`: on the public compromise list (correct) |
+| `ceph-common` | SKETCHY | pre-existing `P-SUDOERS-MOD` regex plus a "malware" keyword in comments; not a gate |
+| `zalo-for-linux-git` | SKETCHY | build-time npm install plus `G-DOWNLOAD-NODE`; packaging sloppiness |
+
+Benign SKETCHY+ rate on the live bench: 1.0% (from ~3.3%), MALICIOUS outside the compromise
+list: 0 (from 0.5%). Every false positive fixed along the way is a case in `tests/corpus/benign/`.
