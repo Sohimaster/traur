@@ -149,6 +149,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = GitHistoryAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "T-SINGLE-COMMIT"));
@@ -175,6 +176,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = GitHistoryAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "T-MALICIOUS-DIFF"));
@@ -201,6 +203,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = GitHistoryAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "T-AUTHOR-CHANGE"));
@@ -227,6 +230,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = GitHistoryAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(!has(&ids, "T-MALICIOUS-DIFF"), "Should not flag when prior PKGBUILD already had network code");

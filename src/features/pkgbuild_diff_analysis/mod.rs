@@ -116,7 +116,7 @@ fn extract_dependencies(content: &str) -> HashSet<String> {
 }
 
 /// Flag if checksums were removed or all changed to SKIP.
-fn check_checksum_removed(new: &str, old: &str, signals: &mut Vec<Signal>) {
+pub(crate) fn check_checksum_removed(new: &str, old: &str, signals: &mut Vec<Signal>) {
     let old_has_checksums = CHECKSUM_RE.is_match(old);
     let new_has_checksums = CHECKSUM_RE.is_match(new);
 
@@ -177,7 +177,7 @@ fn has_only_skip_checksums(content: &str) -> bool {
 }
 
 /// Flag if source domains changed between versions.
-fn check_source_domain_changed(new: &str, old: &str, signals: &mut Vec<Signal>) {
+pub(crate) fn check_source_domain_changed(new: &str, old: &str, signals: &mut Vec<Signal>) {
     let old_domains = extract_source_domains(old);
     let new_domains = extract_source_domains(new);
 
@@ -277,6 +277,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         PkgbuildDiffAnalysis
             .analyze(&ctx)
@@ -302,6 +303,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         assert!(PkgbuildDiffAnalysis.analyze(&ctx).is_empty());
     }

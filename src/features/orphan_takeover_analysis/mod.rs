@@ -139,6 +139,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         assert!(signal_ids(&ctx).is_empty());
     }
@@ -161,6 +162,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         assert!(signal_ids(&ctx).is_empty());
     }
@@ -183,6 +185,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids = signal_ids(&ctx);
         assert!(has(&ids, "B-SUBMITTER-CHANGED"));
@@ -210,6 +213,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids = signal_ids(&ctx);
         assert!(has(&ids, "B-SUBMITTER-CHANGED"));
@@ -237,6 +241,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids = signal_ids(&ctx);
         assert!(has(&ids, "B-SUBMITTER-CHANGED"));
@@ -264,6 +269,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids = signal_ids(&ctx);
         assert!(has(&ids, "B-SUBMITTER-CHANGED"));

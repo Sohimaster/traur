@@ -73,6 +73,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         GtfobinsAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect()
     }
@@ -969,6 +970,7 @@ build() {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         GtfobinsAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect()
     }

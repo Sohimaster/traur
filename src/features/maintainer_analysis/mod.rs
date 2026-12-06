@@ -121,6 +121,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = MaintainerAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "B-MAINTAINER-NEW"));
@@ -145,6 +146,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = MaintainerAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "B-MAINTAINER-SINGLE"));
@@ -173,6 +175,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = MaintainerAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(has(&ids, "B-MAINTAINER-BATCH"));

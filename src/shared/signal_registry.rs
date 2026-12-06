@@ -89,6 +89,11 @@ fn hardcoded_signals() -> Vec<SignalDef> {
         ("T-DIFF-CHECKSUM-REMOVED", Temporal, 35, "Checksum array removed or all entries changed to SKIP", false),
         ("T-DIFF-SOURCE-DOMAIN-CHANGED", Temporal, 30, "Source URLs changed to a different domain", false),
         ("T-DIFF-MAJOR-REWRITE", Temporal, 15, ">50% of PKGBUILD lines changed (unusual for version bump)", false),
+        // update_analysis
+        ("T-UPDATE-OWNERSHIP-CHANGE", Temporal, 20, "New commit author or AUR maintainer since the installed version", false),
+        ("T-UPDATE-NEW-ROOT-CODE", Temporal, 30, "Update adds unusual install commands, changes a pacman hook or a committed executable", false),
+        ("T-TAKEOVER-RISKY-UPDATE", Temporal, 92, "Package changed hands and the update adds code that runs as root", true),
+        ("T-TAKEOVER-UPDATE-CHANGE", Temporal, 60, "Package changed hands and the update changes how it is fetched or installed", false),
         // checksum_analysis
         ("P-NO-CHECKSUMS", Pkgbuild, 30, "No checksum array found in PKGBUILD", false),
         ("P-SKIP-ALL", Pkgbuild, 25, "All checksums are SKIP (no integrity verification)", false),

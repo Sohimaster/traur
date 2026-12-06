@@ -18,6 +18,7 @@ pub mod pkgbuild_diff_analysis;
 pub mod pipe_chain_analysis;
 pub mod shell_analysis;
 pub mod source_url_analysis;
+pub mod update_analysis;
 
 use crate::shared::models::PackageContext;
 use crate::shared::scoring::Signal;
@@ -45,6 +46,7 @@ pub fn all_features() -> Vec<Box<dyn Feature>> {
         Box::new(pipe_chain_analysis::PipeChainAnalysis),
         Box::new(command_analysis::CommandAnalysis),
         Box::new(committed_file_analysis::CommittedFileAnalysis),
+        Box::new(update_analysis::UpdateAnalysis),
         Box::new(gtfobins_analysis::GtfobinsAnalysis),
         Box::new(bin_source_verification::BinSourceVerification),
         Box::new(malicious_list::MaliciousListAnalysis),

@@ -128,6 +128,7 @@ pub fn load_dir(name: &str, dir: &Path) -> Result<LoadedPackage, String> {
         committed_files,
         source_path: Some(base_dir),
         incomplete: vec![],
+        update_baseline: None,
     };
 
     Ok(LoadedPackage {
@@ -137,11 +138,27 @@ pub fn load_dir(name: &str, dir: &Path) -> Result<LoadedPackage, String> {
     })
 }
 
+/// Package names a PKGBUILD declares: `pkgname=foo` or `pkgname=(a 'b')`.
+pub fn declared_pkgnames(pkgbuild: &str) -> Vec<String> {
+    let Some(line) = pkgbuild.lines().find_map(|l| l.trim().strip_prefix("pkgname=")) else {
+        return Vec::new();
+    };
+    let resolved = crate::shared::shell_commands::resolve_constants(line);
+    resolved
+        .trim()
+        .trim_start_matches('(')
+        .trim_end_matches(')')
+        .split_whitespace()
+        .map(|n| n.trim_matches(|c| c == '\'' || c == '"').to_string())
+        .filter(|n| !n.is_empty() && !n.contains('$'))
+        .collect()
+}
+
 /// Every `install=` value, expanded the way makepkg would.
 ///
 /// Inside `package_<name>()` of a split package, `$pkgname` is `<name>`; at
 /// the top level it is the first entry of `pkgname=()`.
-fn install_declarations(pkgbuild: &str) -> Vec<String> {
+pub(crate) fn install_declarations(pkgbuild: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current_split: Option<String> = None;
     for line in pkgbuild.lines() {
@@ -417,9 +434,8 @@ fn local_source_files(base_dir: &Path, pkgbuild: &str) -> Vec<CommittedFile> {
 /// arbitrary directory reads that directory's `.git/config`, which can name
 /// programs for git to execute.
 pub fn tracked_files(repo: &Path) -> Vec<CommittedFile> {
-    let Ok(out) = std::process::Command::new("git")
-        .args(["-c", "core.fsmonitor=false", "ls-files", "-z"])
-        .current_dir(repo)
+    let Ok(out) = crate::shared::update_baseline::git(repo)
+        .args(["ls-files", "-z"])
         .output()
     else {
         return Vec::new();

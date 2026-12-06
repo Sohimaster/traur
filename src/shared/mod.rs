@@ -17,3 +17,4 @@ pub mod scoring;
 pub mod shell_commands;
 pub mod shell_normalize;
 pub mod signal_registry;
+pub mod update_baseline;

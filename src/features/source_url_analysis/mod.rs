@@ -70,6 +70,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         SourceUrlAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect()
     }
@@ -168,6 +169,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = SourceUrlAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(!has(&ids, "P-PASTEBIN"), "Should not detect pastebin URL in comment");

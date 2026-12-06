@@ -27,6 +27,9 @@ pub struct PackageContext {
     /// reports `Unknown` rather than a verdict: an unreadable PKGBUILD or a
     /// missing install script means nothing was verified.
     pub incomplete: Vec<String>,
+    /// What changed since the installed version (or the previous commit),
+    /// when the package came from a git clone.
+    pub update_baseline: Option<crate::shared::update_baseline::UpdateBaseline>,
 }
 
 impl Default for PackageContext {
@@ -46,6 +49,7 @@ impl Default for PackageContext {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         }
     }
 }

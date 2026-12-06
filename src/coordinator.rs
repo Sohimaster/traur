@@ -42,19 +42,13 @@ pub fn build_context(package_name: &str) -> Result<PackageContext, String> {
         committed_files,
         incomplete,
     } = read_repo_files(package_name, &repo_path);
-    let mut git_log = aur_git::read_git_log(&repo_path, 20);
-
-    // Attach diff to the latest commit
-    if let Some(first) = git_log.first_mut() {
-        first.diff = aur_git::get_latest_diff(&repo_path);
-    }
-
-    // Read prior PKGBUILD for diff comparison
-    let prior_pkgbuild_content = if git_log.len() >= 2 {
-        aur_git::read_pkgbuild_at_revision(&repo_path, "HEAD~1")
-    } else {
-        None
-    };
+    let History { git_log, prior_pkgbuild_content, update_baseline } = read_history(
+        &repo_path,
+        package_name,
+        pkgbuild_content.as_deref(),
+        &committed_files,
+        metadata.maintainer.as_deref(),
+    );
 
     // Fetch maintainer's other packages for reputation analysis
     let maintainer_packages = metadata
@@ -89,7 +83,95 @@ pub fn build_context(package_name: &str) -> Result<PackageContext, String> {
         committed_files,
         source_path: Some(repo_path.clone()),
         incomplete,
+        update_baseline,
     })
+}
+
+/// Git history of a clone: the log, the PKGBUILD the diff checks compare
+/// against, and the summary of changes since the installed version.
+pub struct History {
+    pub git_log: Vec<crate::shared::models::GitCommit>,
+    pub prior_pkgbuild_content: Option<String>,
+    pub update_baseline: Option<crate::shared::update_baseline::UpdateBaseline>,
+}
+
+/// Read the history of `repo`. When the package is installed, the diff
+/// checks compare against the installed version rather than the previous
+/// commit, so a payload split over several commits is still one change.
+pub fn read_history(
+    repo: &std::path::Path,
+    package_name: &str,
+    pkgbuild: Option<&str>,
+    committed: &[crate::shared::local_scan::CommittedFile],
+    maintainer: Option<&str>,
+) -> History {
+    use crate::shared::{aur_git, update_baseline};
+
+    let mut git_log = aur_git::read_git_log(repo, 20);
+    if let Some(first) = git_log.first_mut() {
+        first.diff = aur_git::get_latest_diff(repo);
+    }
+    let mut prior = if git_log.len() >= 2 {
+        aur_git::read_pkgbuild_at_revision(repo, "HEAD~1")
+    } else {
+        None
+    };
+
+    let installed = update_baseline::installed(package_name);
+    let mut baseline = pkgbuild.and_then(|pb| update_baseline::compute(repo, pb, committed, installed.as_ref()));
+    if let Some(b) = baseline.as_mut() {
+        if b.from_installed && !b.up_to_date && b.pkgbuild.is_some() {
+            prior = b.pkgbuild.clone();
+        }
+        // The maintainer is recorded only for a version the user has, so an
+        // attacker's adoption is never recorded as the trusted state.
+        if let (Some(m), true) = (maintainer, b.from_installed) {
+            if b.up_to_date {
+                update_baseline::maintainers::record(package_name, m);
+            } else if let Some(r) = update_baseline::maintainers::recorded(package_name)
+                && r != m
+            {
+                b.maintainer_change = Some((r, m.to_string()));
+            }
+        }
+    }
+    History { git_log, prior_pkgbuild_content: prior, update_baseline: baseline }
+}
+
+/// A directory scan of a git checkout (an AUR helper's clone, which is what
+/// the pre-build scan sees) gets what an AUR scan gets from traur's own
+/// clone: tracked files as the committed set, the log, and the changes since
+/// the installed version.
+pub fn enrich_from_git(ctx: &mut PackageContext, dir: &std::path::Path) {
+    if !dir.join(".git").exists() {
+        return;
+    }
+    let tracked = crate::shared::local_scan::tracked_files(dir);
+    if !tracked.is_empty() {
+        ctx.committed_files = tracked;
+    }
+    // The installed package may be any of a split package's names.
+    let names = ctx
+        .pkgbuild_content
+        .as_deref()
+        .map(crate::shared::local_scan::declared_pkgnames)
+        .unwrap_or_default();
+    let installed_name = names
+        .iter()
+        .find(|n| crate::shared::update_baseline::installed(n).is_some())
+        .cloned()
+        .or_else(|| names.first().cloned())
+        .unwrap_or_else(|| ctx.name.clone());
+    let History { git_log, prior_pkgbuild_content, update_baseline } = read_history(
+        dir,
+        &installed_name,
+        ctx.pkgbuild_content.as_deref(),
+        &ctx.committed_files,
+        None,
+    );
+    ctx.git_log = git_log;
+    ctx.prior_pkgbuild_content = prior_pkgbuild_content;
+    ctx.update_baseline = update_baseline;
 }
 
 /// Files read from an AUR clone.
@@ -158,17 +240,13 @@ pub fn build_context_prefetched(
         committed_files,
         incomplete,
     } = read_repo_files(package_name, &repo_path);
-    let mut log = aur_git::read_git_log(&repo_path, 20);
-
-    if let Some(first) = log.first_mut() {
-        first.diff = aur_git::get_latest_diff(&repo_path);
-    }
-
-    let prior = if log.len() >= 2 {
-        aur_git::read_pkgbuild_at_revision(&repo_path, "HEAD~1")
-    } else {
-        None
-    };
+    let History { git_log: log, prior_pkgbuild_content: prior, update_baseline } = read_history(
+        &repo_path,
+        package_name,
+        pkgbuild.as_deref(),
+        &committed_files,
+        metadata.maintainer.as_deref(),
+    );
 
     let (gh_stars, gh_not_found) = metadata
         .url
@@ -194,6 +272,7 @@ pub fn build_context_prefetched(
         committed_files,
         source_path: Some(repo_path.clone()),
         incomplete,
+        update_baseline,
     })
 }
 
@@ -214,6 +293,7 @@ pub fn scan_pkgbuild(name: &str, pkgbuild_content: &str) -> ScanResult {
         committed_files: Vec::new(),
         source_path: None,
         incomplete: Vec::new(),
+        update_baseline: None,
     };
     run_analysis(&ctx)
 }

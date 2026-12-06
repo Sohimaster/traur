@@ -167,13 +167,14 @@ fn cmd_scan(
                     .to_string(),
             )
         };
-        let loaded = match shared::local_scan::load_dir(&name, &root) {
+        let mut loaded = match shared::local_scan::load_dir(&name, &root) {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("Error reading {target}: {e}");
                 return 1;
             }
         };
+        coordinator::enrich_from_git(&mut loaded.context, &root);
         let result = coordinator::run_analysis(&loaded.context);
 
         // Anything not analysed is reported, so nobody reads a partial scan as

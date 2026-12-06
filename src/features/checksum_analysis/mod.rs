@@ -272,6 +272,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         ChecksumAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect()
     }
@@ -336,6 +337,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let signals = ChecksumAnalysis.analyze(&ctx);
         let mismatch = signals.iter().find(|s| s.id == "P-CHECKSUM-MISMATCH").unwrap();
@@ -394,6 +396,7 @@ mod tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let signals = ChecksumAnalysis.analyze(&ctx);
         let mismatch_count = signals.iter().filter(|s| s.id == "P-CHECKSUM-MISMATCH").count();
@@ -442,6 +445,7 @@ mod word_count_tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         };
         let ids: Vec<String> = ChecksumAnalysis.analyze(&ctx).iter().map(|s| s.id.clone()).collect();
         assert!(

@@ -107,6 +107,12 @@ fn package_manager_install(name: &str, args: &[String]) -> bool {
     }
 }
 
+/// Whether `name` belongs to the ordinary install-script vocabulary
+/// (`systemctl`, `getent`, `echo`, …).
+pub fn is_usual_install_command(name: &str) -> bool {
+    INSTALL_VOCABULARY.contains(&name) || TOPLEVEL_HARMLESS.contains(&name)
+}
+
 /// Interpreters that take an inline program.
 const INLINE_INTERPRETERS: &[&str] = &[
     "python", "python2", "python3", "perl", "ruby", "node", "nodejs", "php", "lua", "deno", "bun",

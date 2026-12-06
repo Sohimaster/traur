@@ -170,6 +170,7 @@ mod integration_tests {
             committed_files: vec![],
             source_path: None,
             incomplete: vec![],
+            update_baseline: None,
         }
     }
 
