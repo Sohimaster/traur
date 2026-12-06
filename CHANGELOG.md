@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-06)
 
 Closes the two paths most real AUR attacks take: code in `build()` running
 before anything scanned it, and malicious updates to packages users already
