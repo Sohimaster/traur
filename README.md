@@ -192,6 +192,12 @@ Open an issue with the package name, `traur --version` and the output of
 traur is published only from [github.com/Sohimaster/traur](https://github.com/Sohimaster/traur)
 and the AUR packages `traur` and `traur-bin`. A fork that shipped malware
 (`consav121/traur`) circulated in 2026; do not install traur from anywhere else.
+Release tarballs carry GitHub build provenance; to check that one was built by
+this repository's release workflow:
+
+```bash
+gh attestation verify traur-*-x86_64.tar.gz -R Sohimaster/traur
+```
 
 ## License
 
