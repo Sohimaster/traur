@@ -166,6 +166,74 @@ fn inline_fetch_or_decode_exec(program: &str) -> Option<&'static str> {
     }
 }
 
+/// Languages a committed helper script can be written in, by extension and
+/// by shebang interpreter.
+const SCRIPT_EXTENSIONS: &[&str] = &["py", "pl", "pm", "rb", "js", "mjs", "cjs", "php", "lua", "ts"];
+
+fn script_language(name: &str, content: &str) -> bool {
+    let base = shell_commands::basename(name);
+    if base.rsplit_once('.').is_some_and(|(_, ext)| SCRIPT_EXTENSIONS.contains(&ext)) {
+        return true;
+    }
+    content
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("#!"))
+        .is_some_and(|sb| {
+            sb.split(['/', ' '])
+                .any(|w| INLINE_INTERPRETERS.contains(&w) || w.starts_with("python3."))
+        })
+}
+
+/// Executing code obtained at run time, in a whole file. Narrower than the
+/// inline-program check: a build script that downloads and then runs `tar`
+/// through `subprocess` is ordinary, so shelling out does not count; only
+/// evaluating code does.
+fn file_fetch_or_decode_exec(content: &str) -> Option<(&'static str, String)> {
+    static EXEC: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\bexec\s*\(|\beval\s*[\(\$]|\bcompile\s*\(|marshal\.loads|\bFunction\s*\(|vm\.run|runInThisContext|instance_eval|\bloadstring\s*\(|\bload\s*\(\s*[a-z_]").unwrap()
+    });
+    let line = content.lines().find(|l| EXEC.is_match(l))?.trim().to_string();
+    let what = inline_fetch_or_decode_exec(content)?;
+    Some((what, line))
+}
+
+/// A committed non-shell script the build runs (`python3 helper.py`,
+/// `node fix.js`, `./helper` with a python shebang) that downloads or decodes
+/// code and evaluates it. Moving the payload out of shell would otherwise
+/// skip every check.
+pub fn analyze_run_script(name: &str, content: &str, pkgbuild: &str, prefix: &str) -> Vec<Signal> {
+    if !script_language(name, content) {
+        return Vec::new();
+    }
+    let base = shell_commands::basename(name);
+    let resolved = shell_commands::resolve_constants(pkgbuild);
+    let parsed = shell_commands::parse(&resolved);
+    let runs_it = parsed.commands.iter().find(|c| {
+        let (eff, args, _) = c.effective();
+        let via_interpreter = (INLINE_INTERPRETERS.contains(&eff.as_str()) || eff.starts_with("python3."))
+            && args.iter().any(|a| shell_commands::basename(a.trim_matches('"')) == base);
+        let direct = shell_commands::basename(&c.effective_program_path()) == base;
+        via_interpreter || direct
+    });
+    let Some(cmd) = runs_it else {
+        return Vec::new();
+    };
+    let Some((what, line)) = file_fetch_or_decode_exec(content) else {
+        return Vec::new();
+    };
+    vec![
+        Signal::new(&format!("{prefix}SA-INLINE-FETCH-EXEC"), SignalCategory::Pkgbuild, 95)
+            .with_role(SignalRole::Composition)
+            .with_description(format!(
+                "committed script '{name}' {what}, and the build runs it ('{}')",
+                cmd.text
+            ))
+            .with_line(line)
+            .as_gate(),
+    ]
+}
+
 /// Whether a substitution fetches remote content to stdout.
 fn substitution_downloads(sub: &shell_commands::Substitution) -> Option<&str> {
     sub.inner.iter().zip(sub.inner_text.iter()).find_map(|(name, text)| {
