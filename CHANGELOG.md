@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.1 (unreleased)
+
+### Added
+
+- **DANGEROUS verdict.** Risky packaging done in plain sight (`sudo` of a
+  system command in the build, `npm -g` / `pip` into the system, code outside
+  the install functions) is DANGEROUS instead of MALICIOUS when no sign of
+  intent fired. The hook and `traur prebuild` ask `[y/N]` (and block without a
+  terminal); `traur scan` exits non-zero; notifications list it separately.
+- `SA-SUDO-IN-BUILD`: sudo of a system command. `sudo` running the package's
+  own code (`sudo ./setup`, `sudo bash ./install.sh`) stays
+  `SA-PRIV-ESC-IN-BUILD` (MALICIOUS), the gentor shape.
+
+### Measured
+
+On the live AUR (119,744 packages not on the compromise list): 337 MALICIOUS
+(0.28%, was 416) and 79 DANGEROUS. All 17 incident shapes and every malicious
+corpus sample stay MALICIOUS.
+
 ## 0.8.0 (2026-12-06)
 
 Closes the two paths most real AUR attacks take: code in `build()` running

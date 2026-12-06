@@ -91,6 +91,7 @@ Use `/release <version>` in Claude Code to run the full release workflow (bump v
 | `src/shared/update_baseline.rs` | Installed version, matching commit, changes since; maintainer memory |
 | `src/prebuild.rs` | `traur prebuild` (paru PreBuildCommand / makepkg wrapper) and `traur setup` |
 | `docs/research/aur-incidents-2026.md` | 2026 AUR incident research: techniques, indicators, sources |
+| `docs/json-output.md` | JSON scan output fields and recipe provenance digest |
 | `docs/aur-baseline-2026-12.md` | Whole-AUR false-positive baseline (archlinux/aur mirror), per-gate triage, how to reproduce |
 | `docs/assessment-2026-12.md` | Baseline assessment of v0.6.3 the 2026 hardening was measured against |
 | `examples/corpus_survey.rs` | Calibration tool: run the command parser over real package dirs |

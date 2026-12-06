@@ -2,7 +2,7 @@
 
 Every package branch of the archlinux/aur GitHub mirror (173,794 package bases,
 cloned 2026-12-06) scanned offline with `traur scan --dir` at the branch head,
-with traur 0.7.0 and 0.8.0. The mirror keeps branches of deleted packages; the
+with traur 0.7.0, 0.8.0 and 0.8.1. The mirror keeps branches of deleted packages; the
 AUR's `pkgbase.gz` of the same day splits them into **121,559 live** and
 **52,235 deleted** package bases.
 
@@ -13,12 +13,18 @@ Packages whose name is on the published Atomic Arch compromise list
 
 ## Live packages (119,744 not on the list)
 
-| Tier | 0.7.0 | 0.8.0 |
-|---|---|---|
-| MALICIOUS (a gate fired) | 811 (0.68%) | **416 (0.35%)** |
-| SKETCHY / SUSPICIOUS | 1,069 | 1,048 |
-| OK | 5,435 | 5,503 |
-| TRUSTED | 112,429 | 112,777 |
+| Tier | 0.7.0 | 0.8.0 | 0.8.1 |
+|---|---|---|---|
+| MALICIOUS | 811 (0.68%) | 416 (0.35%) | **337 (0.28%)** |
+| DANGEROUS (asks, does not block) | - | - | 79 (0.07%) |
+| SKETCHY / SUSPICIOUS | 1,069 | 1,048 | 1,048 |
+| OK | 5,435 | 5,503 | 5,503 |
+| TRUSTED | 112,429 | 112,777 | 112,777 |
+
+0.8.1 moves risky-but-visible gates to DANGEROUS when nothing else fired:
+`P-INSTALL-TOPLEVEL-CODE` 44, `SA-SUDO-IN-BUILD` (sudo of a system command) 24,
+`SA-GLOBAL-PKG-INSTALL` 11. `sudo` running the package's own code stays
+`SA-PRIV-ESC-IN-BUILD` (MALICIOUS).
 
 Gates still firing on live packages in 0.8.0:
 
@@ -32,8 +38,9 @@ Gates still firing on live packages in 0.8.0:
 | other gates | 135 | each under 20 |
 
 Most remaining firings are packages that really do something the gate exists
-for (root in the build, network installs as root) without malice. They are
-reported as MALICIOUS by design; `traur allow <pkg>` overrides after review.
+for (root in the build, network installs as root) without malice. Since 0.8.1
+the plain-sight ones are DANGEROUS and ask; the rest stay MALICIOUS and
+`traur allow <pkg>` overrides after review.
 
 ### Compromise list
 
@@ -42,7 +49,7 @@ after the incident, so a name match blocks the current, clean revision too.
 
 ## Deleted packages (52,235)
 
-910 reach MALICIOUS without the list. 400 of them are one campaign: AUR-helper
+910 reach a gate without the list (0.8.1: 807 MALICIOUS, 103 DANGEROUS). 400 of them are one campaign: AUR-helper
 and browser typosquats whose `.install` runs
 `bash <(curl web.archive.org/…gitflic.ru/project/hellscripter/…)` at top level
 (B16 in `docs/research/aur-incidents-2026.md`). All 400 are caught by content
