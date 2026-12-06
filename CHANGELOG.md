@@ -38,6 +38,15 @@ trust.
 
 ### Changed
 
+- **Measured on the whole AUR** (`docs/aur-baseline-2026-12.md`): gates on live
+  packages fell from 0.68% to 0.35%. Fixed false positives: `eval` in committed
+  helpers now needs downloaded or decoded input, constants are not substituted
+  inside single quotes, host names are not credential paths, `mv` from a home
+  directory is not a write to it, shipped rc scripts are not "sudo in the
+  build", escaped file names and makepkg-variable paths are not obfuscation,
+  and the old `proto.install` dispatcher is not top-level code.
+- All 400 deleted hellscripter typosquats found in the AUR mirror are caught
+  from content; two real revisions are in the corpus.
 - One finding per root cause: a regex pattern restating a command-level
   finding on the same line (`P-INSTALL-IFS` next to `SA-OBFUSCATED-COMMAND`) is
   no longer listed separately.

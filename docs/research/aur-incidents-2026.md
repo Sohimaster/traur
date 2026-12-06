@@ -392,7 +392,7 @@ This is the largest AUR incident to date. Reported counts rose from 408 to about
 - **Packages:**
   - Confirmed: `yyay`.
   - Per archcanary's warning: `ya`, `paur`, `brave-origin-bin`, `bfave-bin`, `dropbpx`, `droopbox`, `firefox-git`.
-  - The reporter's subject claims "hundreds"; that count is unverified.
+  - The reporter's subject claims "hundreds". **Measured (2026-12-06):** the archlinux/aur GitHub mirror, which keeps branches of deleted packages, holds **400** packages whose `.install` carries this exact payload line, none of them live on the AUR any more. Names typosquat AUR helpers and browsers (`apru`, `aru`, `ay`, `brave--bin`, `brsve-origin-bin`, …). Commit author names are spoofed (`morganamilo`, `brave`, `brave-prerelease`, real maintainers' names); author dates run from 2025-12-12 to 2026-10-14 but are set by the pusher. traur 0.8.0 reaches MALICIOUS on all 400 from content alone (`IS-SA-SUBST-DOWNLOAD-EXEC`); two real revisions are in the corpus (`hellscripter_*_real`). See `docs/aur-baseline-2026-12.md`.
 - **Technique:**
   - Reuses the genuine `yay 13.0.1` source tarball and sha256, so checksums pass.
   - The `.install` has empty `post_install` functions, and the payload sits at file top level outside any function. It still runs when pacman sources the scriptlet as root.

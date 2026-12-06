@@ -167,13 +167,18 @@ Categories: download-and-execute, reverse shells, credential theft, persistence 
 
 ### Measured accuracy (December 2026)
 
-- **Benign:** 672 real AUR packages scanned offline. Gates fired on 1 package
-  outside the published compromise list (`tensamin-git`, which really does run
-  `sudo npm i -g` during its build); 13 (1.9%) scored SKETCHY or worse.
-- **2026 incident shapes:** 16 of 17 reach MALICIOUS (the exception is the
-  CHAOS RAT git-source shape, which needs the AUR upstream URL and is caught
-  only in live scans). The one malicious revision recovered from the AUR
-  mirror (`storageexplorer-bin`) is MALICIOUS.
+Measured on **every package in the AUR** (the archlinux/aur mirror, scanned
+offline; details in [docs/aur-baseline-2026-12.md](docs/aur-baseline-2026-12.md)):
+
+- **Live packages:** a gate fired on 416 of 119,744 (0.35%; 0.7.0: 811), mostly
+  packages that really run `sudo` in the build, install with `npm -g`/`pip` as
+  root, or run code outside install functions. 1,048 (0.9%) score SKETCHY or
+  SUSPICIOUS.
+- **Deleted packages:** 400 removed AUR-helper and browser typosquats from the
+  October 2026 hellscripter campaign are all MALICIOUS from content alone.
+- **2026 incident shapes:** 17 of 17 reach MALICIOUS, as do the two real
+  hellscripter revisions and the real `storageexplorer-bin` revision in the
+  corpus.
 
 ### Limitations
 
