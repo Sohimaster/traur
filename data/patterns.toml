@@ -152,23 +152,23 @@ override_gate = false
 [[pkgbuild_analysis]]
 id = "P-CURL-PIPE-PYTHON"
 pattern = 'curl\s[^|\n]*\|\s*python[23]?'
-points = 90
-description = "curl output piped to Python interpreter (download-and-execute)"
-override_gate = true
+points = 0
+description = "curl output piped to Python interpreter (download-and-execute) (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[pkgbuild_analysis]]
 id = "P-CURL-PIPE-PERL"
 pattern = 'curl\s[^|\n]*\|\s*perl'
-points = 90
-description = "curl output piped to Perl interpreter (download-and-execute)"
-override_gate = true
+points = 0
+description = "curl output piped to Perl interpreter (download-and-execute) (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[pkgbuild_analysis]]
 id = "P-WGET-PIPE-PYTHON"
 pattern = 'wget\s[^|\n]*\|\s*python[23]?'
-points = 90
-description = "wget output piped to Python interpreter (download-and-execute)"
-override_gate = true
+points = 0
+description = "wget output piped to Python interpreter (download-and-execute) (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[pkgbuild_analysis]]
 id = "P-PYTHON-INLINE"
@@ -958,65 +958,65 @@ override_gate = true
 [[gtfobins_analysis]]
 id = "G-PIPE-NODE"
 pattern = '(curl|wget)\s[^|\n]*\|\s*node\b'
-points = 90
-description = "Download piped to Node.js interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Node.js interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-RUBY"
 pattern = '(curl|wget)\s[^|\n]*\|\s*ruby\b'
-points = 90
-description = "Download piped to Ruby interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Ruby interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-PHP"
 pattern = '(curl|wget)\s[^|\n]*\|\s*php\b'
-points = 90
-description = "Download piped to PHP interpreter"
-override_gate = true
+points = 0
+description = "Download piped to PHP interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-LUA"
 pattern = '(curl|wget)\s[^|\n]*\|\s*lua\b'
-points = 90
-description = "Download piped to Lua interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Lua interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-TCLSH"
 pattern = '(curl|wget)\s[^|\n]*\|\s*(tclsh|wish)\b'
-points = 90
-description = "Download piped to Tcl interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Tcl interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-RSCRIPT"
 pattern = '(curl|wget)\s[^|\n]*\|\s*Rscript\b'
-points = 90
-description = "Download piped to R interpreter"
-override_gate = true
+points = 0
+description = "Download piped to R interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-JULIA"
 pattern = '(curl|wget)\s[^|\n]*\|\s*julia\b'
-points = 90
-description = "Download piped to Julia interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Julia interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-AWK"
 pattern = '(curl|wget)\s[^|\n]*\|\s*(g?awk|mawk|nawk)\b'
-points = 85
-description = "Download piped to Awk interpreter"
-override_gate = true
+points = 0
+description = "Download piped to Awk interpreter (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-JJS"
 pattern = '(curl|wget)\s[^|\n]*\|\s*(jjs|jrunscript|jshell)\b'
-points = 90
-description = "Download piped to Java Nashorn/JShell"
-override_gate = true
+points = 0
+description = "Download piped to Java Nashorn/JShell (superseded by SA-PIPE-DOWNLOAD-EXEC, which checks whether the interpreter executes its input)"
+override_gate = false
 
 [[gtfobins_analysis]]
 id = "G-PIPE-KSH"
