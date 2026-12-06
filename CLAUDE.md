@@ -27,7 +27,7 @@ risk = 0.15*metadata + 0.45*pkgbuild + 0.25*behavioral + 0.15*temporal
 trust = 100 - risk
 ```
 
-Tiers: TRUSTED (81-100), OK (61-80), SKETCHY (41-60), SUSPICIOUS (21-40), MALICIOUS (0-20).
+Tiers: TRUSTED (81-100), OK (61-80), SKETCHY (41-60), SUSPICIOUS (21-40), MALICIOUS (0-20). DANGEROUS comes only from a gate in `scoring::HAZARD_GATES` (risky but visible: `SA-SUDO-IN-BUILD`, `SA-GLOBAL-PKG-INSTALL`, `P-INSTALL-TOPLEVEL-CODE`) when no other gate fired; it prompts instead of blocking. Any other gate is MALICIOUS. Internal tier-count arrays put DANGEROUS at index 6 so the older indices stay stable.
 
 Override gates: 61 signals (22 of them command-, file- and update-level: obfuscated command names, install-time package managers, install backdoors, committed executables, sudo in build, takeover updates, foreign code in -bin packages) plus download-and-execute, reverse shells and GTFOBins abuse escalate directly to MALICIOUS.
 

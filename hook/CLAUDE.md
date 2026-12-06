@@ -18,7 +18,7 @@ ALPM (pacman) hook integration for automatic pre-install scanning.
 5. After all scans, a tier summary is printed (counts per tier)
 6. Decision logic:
    - **All TRUSTED/OK**: prints "All packages look clean.", exits 0 — no prompt
-   - **SKETCHY or SUSPICIOUS**: prints detail for flagged packages, prompts [y/N]
+   - **SKETCHY, SUSPICIOUS or DANGEROUS**: prints detail for flagged packages, prompts [y/N]
    - **MALICIOUS**: prints detail, hard-blocks (exit 1), must whitelist to proceed
    - **Scan errors**: hard-blocks (exit 1), fail-closed
 7. `AbortOnFail` in the hook definition causes pacman to abort on exit 1
@@ -36,7 +36,7 @@ For a manual install, run `sudo bash hook/configure-pacman-hook.sh` after copyin
 
 The hook runs after `makepkg` has built the package. `traur prebuild [DIR]`
 (src/prebuild.rs) scans before the build and exits 1 to stop it, with the
-same decisions as the hook (TRUSTED/OK continue, SKETCHY/SUSPICIOUS/Unknown
+same decisions as the hook (TRUSTED/OK continue, SKETCHY/SUSPICIOUS/DANGEROUS/Unknown
 ask on /dev/tty, MALICIOUS blocks unless `traur allow`). It is used as:
 
 - paru's `PreBuildCommand` (section `[bin]`), installed by `traur setup`;
@@ -48,6 +48,6 @@ so the update check compares against the installed version.
 ## Design decisions
 
 - **Silent on clean**: TRUSTED/OK packages produce only a summary count. Detail is shown only for SKETCHY+ packages. No prompt when all packages are clean.
-- **Only MALICIOUS hard-blocks**: SKETCHY and SUSPICIOUS prompt the user [y/N] but don't require whitelisting. Only MALICIOUS packages force `traur allow` to proceed.
+- **Only MALICIOUS hard-blocks**: SKETCHY, SUSPICIOUS and DANGEROUS prompt the user [y/N] but don't require whitelisting. Only MALICIOUS packages force `traur allow` to proceed.
 - **Fail closed**: If a scan errors out (git clone timeout, network failure, etc.), the hook blocks the transaction. Unscanned packages are not allowed through. Git operations have a 30-second timeout to prevent indefinite hangs. Packages not found on AUR are skipped (not treated as errors) since they are locally-built packages (e.g. `-debug` split packages).
 - **Official repo skip**: `pacman -Sl` is fast and reliable for filtering. AUR packages are not in sync databases.

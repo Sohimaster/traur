@@ -30,7 +30,7 @@ paru then scans every AUR package in its build directory before building it:
 | Verdict | What happens |
 |---|---|
 | TRUSTED, OK | builds |
-| SKETCHY, SUSPICIOUS, inconclusive | asks `[y/N]` on the terminal |
+| SKETCHY, SUSPICIOUS, DANGEROUS, inconclusive | asks `[y/N]` on the terminal |
 | MALICIOUS | stopped before `build()` runs; `traur allow <pkg>` to override |
 
 yay has no pre-build hook. `traur setup` prints the command for the makepkg
@@ -59,7 +59,7 @@ systemctl enable --now traur-scan.timer   # daily, notifies when packages are fl
 ```
 
 Or run it yourself from cron with exit status as the signal (non-zero when a
-SUSPICIOUS or MALICIOUS package is found):
+SUSPICIOUS, DANGEROUS or MALICIOUS package is found):
 
 ```bash
 traur scan --flagged-only --json
@@ -78,7 +78,13 @@ traur scan --flagged-only --json
   `~/.ssh` and sending it out, or downloading, decoding and executing. May gate.
 - **Provenance** — metadata, git and GitHub facts. Suppressors only.
 
-Only compositions and the audited override list can force MALICIOUS. That split
+Only compositions and the audited override list can gate. A gate that shows
+intent (a hidden command name, download-and-run, reading secrets, a backdoor, a
+takeover update) makes the package **MALICIOUS**. A gate for something risky
+done in plain sight (`sudo rm` or `sudo chmod` in the build, `npm -g`, code
+outside the install functions) makes it **DANGEROUS**: you are asked, not
+blocked. `sudo` that runs the package's own code (`sudo ./setup`) stays
+MALICIOUS; that is how the gentor and committed-binary attacks worked. That split
 is what lets traur catch real payloads without treating packaging conventions as
 evidence: `eval "$pkgver"` is a fact because there is no command substitution,
 while `eval "$(curl ... | base64 -d | bash)"` is a composition.

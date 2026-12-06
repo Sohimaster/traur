@@ -24,10 +24,11 @@ doc in `mod.rs` maps each signal to its incident.
 | `SA-DOWNLOAD-THEN-EXEC` | both | yes: `curl -o X` / `wget -O X` / `git clone D`, then X or D/* executed |
 | `SA-CREDENTIAL-READ` | both | yes (92, below exfil's 95): ~/.ssh, ~/.gnupg, browser profiles, wallets |
 | `SA-MINER-RUN` | both | yes: miner binary with pool arguments |
-| `SA-PRIV-ESC-IN-BUILD` | build | yes: sudo/doas/pkexec/run0/`su -c` |
-| `SA-GLOBAL-PKG-INSTALL` | build | yes: `npm -g`, `pip --user`/`--break-system-packages` with no destination (`--prefix`, `$pkgdir`, `$srcdir`) |
+| `SA-PRIV-ESC-IN-BUILD` | build | yes (MALICIOUS): sudo/doas/pkexec/run0/`su -c` running the package's own code (`./x`, `$srcdir/x`, an interpreter or `make` on a relative script) |
+| `SA-SUDO-IN-BUILD` | build | yes (DANGEROUS): sudo of a system command (`sudo rm -rf /opt/x`, `sudo chmod`) |
+| `SA-GLOBAL-PKG-INSTALL` | build | yes (DANGEROUS): `npm -g`, `pip --user`/`--break-system-packages` with no destination (`--prefix`, `$pkgdir`, `$srcdir`) |
 | `P-PKG-MANAGER-AT-INSTALL` | install | yes: npm/bun/pnpm/yarn/pip/gem/cargo/npx install |
-| `P-INSTALL-TOPLEVEL-CODE` | install | yes: commands outside functions, except `TOPLEVEL_HARMLESS` (`tput`, `read`, …) |
+| `P-INSTALL-TOPLEVEL-CODE` | install | yes (DANGEROUS alone): commands outside functions, except `TOPLEVEL_HARMLESS` (`tput`, `read`, …) |
 | `P-INSTALL-BACKDOOR` | install | yes: any strong indicator, or two weak ones |
 | `P-INSTALL-ACCESS-CHANGE` | install | no: a single weak indicator |
 | `P-INSTALL-UNLISTED-COMMAND` | install | no (40): commands outside `INSTALL_VOCABULARY`, own functions, own binaries |
