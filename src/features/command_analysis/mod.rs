@@ -58,6 +58,13 @@ const EXECUTORS: &[&str] = &[
 const TOPLEVEL_HARMLESS: &[&str] = &[
     "tput", "read", "printf", "echo", "true", "false", ":", "set", "export", "declare", "local",
     "typeset", "readonly", "shopt", "unset", "return", "[", "[[", "test",
+    // `op=$1; shift; $op "$@"`: the dispatcher pacman's old proto.install
+    // ended with. libalpm sources the script without arguments, so it runs
+    // nothing.
+    "shift",
+    // Text transforms used in top-level assignments
+    // (`name=`echo $model | tr a-z A-Z``).
+    "tr", "basename", "dirname", "uname",
 ];
 
 /// What install scripts normally run. Measured on real `.install` files plus
@@ -638,7 +645,14 @@ pub fn analyze_install_text(content: &str, prefix: &str, pkg_name: &str) -> Vec<
             );
         }
 
-        if c.function.is_none() && c.from_heredoc.is_none() && !TOPLEVEL_HARMLESS.contains(&eff.as_str()) {
+        // Calling the script's own function at the top level runs code that
+        // is analysed as install code anyway.
+        let own_function = parsed.functions.iter().any(|f| *f == eff) || {
+            // `$op "$@"` after `op=$1`, or `$1 "$@"`: the argument dispatcher.
+            let var = c.name_raw.trim_matches('"').trim_start_matches('$').trim_matches(['{', '}']);
+            var == "1" || (!var.is_empty() && resolved.lines().any(|l| l.trim() == format!("{var}=$1") || l.trim() == format!("{var}=\"$1\"")))
+        };
+        if c.function.is_none() && c.from_heredoc.is_none() && !TOPLEVEL_HARMLESS.contains(&eff.as_str()) && !own_function {
             out.push(
                 signal(
                     prefix,
@@ -826,6 +840,15 @@ mod tests {
         assert!(!gate("post_install() {\n  mv /root/.config/duo/x /etc/opt/duo/x\n}\n"));
         assert!(gate("post_install() {\n  cp /usr/share/x/rc /root/.bashrc\n}\n"));
         assert!(gate("post_install() {\n  install -t /root/.config/autostart /usr/share/x/a.desktop\n}\n"));
+    }
+
+    #[test]
+    fn proto_install_dispatcher_and_text_transforms_are_not_toplevel_code() {
+        let gate = |s: &str| analyze_install_text(s, "IS-", "").iter().any(|s| s.id == "IS-P-INSTALL-TOPLEVEL-CODE");
+        assert!(!gate("post_install() {\n  echo hi\n}\n\nop=$1\nshift\n$op \"$@\"\n"));
+        assert!(!gate("model=x\nname=`echo $model | tr '[a-z]' '[A-Z]'`\npost_install() {\n  echo $name\n}\n"));
+        assert!(!gate("post_install() {\n  echo hi\n}\npost_install\n"));
+        assert!(gate("curl -s https://x/p -o /tmp/p\npost_install() {\n  :\n}\n"));
     }
 
     #[test]

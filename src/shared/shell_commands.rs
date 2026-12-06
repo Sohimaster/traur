@@ -1074,7 +1074,9 @@ fn classify_name(word: Node, src: &str, decoded: &Decoded) -> NameForm {
                 p.kind() == "word" && text(*p, src).chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
             });
             let has_bad_expansion = parts.iter().any(|p| {
-                p.kind() == "expansion" && matches!(expansion_form(*p, src), NameForm::Obfuscated(_))
+                p.kind() == "expansion"
+                    && matches!(expansion_form(*p, src), NameForm::Obfuscated(_))
+                    && !(has_path_literal && trims_makepkg_var(*p, src))
             });
             if has_bad_expansion {
                 return NameForm::Obfuscated("string-manipulating expansion in the command name");
@@ -1095,18 +1097,52 @@ fn classify_name(word: Node, src: &str, decoded: &Decoded) -> NameForm {
 /// `${x}` is a variable, `${x:-y}` too; `${x:0:2}`, `${!x}`, `${x//a/b}`,
 /// `${x#y}` manipulate strings to build a name.
 fn expansion_form(node: Node, src: &str) -> NameForm {
-    if is_plain_expansion(node, src) || is_default_expansion(node, src) {
+    if is_plain_expansion(node, src) || is_default_expansion(node, src) || is_array_element(node, src) {
         NameForm::Variable
     } else {
         NameForm::Obfuscated("string-manipulating expansion in the command name")
     }
 }
 
+/// `${cmd[@]}`, `${_java[0]}`: an array element, no string operation.
+fn is_array_element(node: Node, src: &str) -> bool {
+    static RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\[[A-Za-z0-9_@*$]+\]\}$").unwrap());
+    RE.is_match(text(node, src))
+}
+
+/// makepkg's own variables. Trimming them inside a path
+/// (`./${pkgname%-bin}-1.0.AppImage`) names a file the package unpacked.
+const MAKEPKG_VARS: &[&str] = &[
+    "pkgname", "pkgbase", "pkgver", "pkgrel", "epoch", "srcdir", "pkgdir", "startdir", "CARCH",
+    "_pkgname", "_pkgver", "_pkgbase", "_ver", "_name",
+];
+
+fn trims_makepkg_var(node: Node, src: &str) -> bool {
+    expansion_var(node, src).is_some_and(|v| MAKEPKG_VARS.contains(&v.as_str()))
+        && !text(node, src).starts_with("${!")
+}
+
 #[cfg(test)]
 mod tests {
 
     #[test]
-fn escaped_space_or_punctuation_in_a_file_name_is_not_obfuscation() {
+fn makepkg_paths_and_arrays_are_not_obfuscation() {
+        let form = |s: &str| parse(s).commands[0].name_form.clone();
+        for ok in [
+            "./${pkgname%-bin}-2.4.AppImage --appimage-extract\n",
+            "${srcdir}/Beaker-${pkgver//_/-}.AppImage --appimage-extract\n",
+            "\"${cmd[@]}\" install\n",
+            "${_java[0]} -jar x.jar\n",
+        ] {
+            assert!(!matches!(form(ok), NameForm::Obfuscated(_)), "{ok}");
+        }
+        for bad in ["${pkgname%-x} -fsSL u\n", "${x:3:1}${x:0:1}rl u\n", "./${!ref} x\n", "./${junk//Q/} x\n"] {
+            assert!(matches!(form(bad), NameForm::Obfuscated(_)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn escaped_space_or_punctuation_in_a_file_name_is_not_obfuscation() {
         let form = |s: &str| parse(s).commands[0].name_form.clone();
         assert!(matches!(form("./Apidog\\ Europe-2.8.AppImage --appimage-extract\n"), NameForm::Literal));
         assert!(matches!(form("./Tools_v6.04\\_09.bin -i silent\n"), NameForm::Literal));
