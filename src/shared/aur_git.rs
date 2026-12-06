@@ -18,6 +18,21 @@ const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Clone or update the AUR git repo for a package. Returns the local path.
 pub fn ensure_repo(package_base: &str, cache_dir: &str) -> Result<PathBuf, String> {
+    ensure_repo_from(AUR_GIT_BASE, package_base, cache_dir)
+}
+
+/// [`ensure_repo`] against an arbitrary git base URL (tests use `file://`).
+///
+/// The returned clone is always the remote's current revision, or an error.
+/// It is never a stale cache: the hook scans *before* pacman installs, so a
+/// scan of last week's PKGBUILD while the helper installs today's would be a
+/// fail-open exactly where an orphan-takeover update lands. An error makes the
+/// hook block (fail closed) and the CLI report the scan as failed.
+pub fn ensure_repo_from(
+    git_base: &str,
+    package_base: &str,
+    cache_dir: &str,
+) -> Result<PathBuf, String> {
     if package_base.is_empty()
         || !package_base
             .chars()
@@ -30,28 +45,70 @@ pub fn ensure_repo(package_base: &str, cache_dir: &str) -> Result<PathBuf, Strin
     pace_fetch();
     let repo_path = PathBuf::from(cache_dir).join(package_base);
 
+    // A clone interrupted by the timeout leaves `.git` with no commit. Reusing
+    // it would make every later scan inconclusive (or worse, stale), so it is
+    // discarded and cloned again.
+    if repo_path.join(".git").exists() && !has_head(&repo_path) {
+        std::fs::remove_dir_all(&repo_path)
+            .map_err(|e| format!("cannot remove broken cached clone: {e}"))?;
+    }
+
     if repo_path.join(".git").exists() {
-        // Pull latest — if it fails, use the cached version rather than erroring out
-        let _ = run_with_timeout(
+        // fetch + hard reset, not `pull --ff-only`: Arch cleans up malware by
+        // force-pushing, which a fast-forward pull refuses.
+        let fetch = run_with_timeout(
             Command::new("git")
-                .args(["pull", "--ff-only"])
+                .args(["fetch", "--quiet", "--depth=50", "origin", "HEAD"])
                 .current_dir(&repo_path),
-        );
+        )
+        .map_err(|e| format!("could not update cached clone of {package_base}: {e}"))?;
+        if !fetch.status.success() {
+            return Err(format!(
+                "could not update cached clone of {package_base}: {}",
+                String::from_utf8_lossy(&fetch.stderr).trim()
+            ));
+        }
+        let reset = run_with_timeout(
+            Command::new("git")
+                .args(["reset", "--quiet", "--hard", "FETCH_HEAD"])
+                .current_dir(&repo_path),
+        )
+        .map_err(|e| format!("could not update cached clone of {package_base}: {e}"))?;
+        if !reset.status.success() {
+            return Err(format!(
+                "could not update cached clone of {package_base}: {}",
+                String::from_utf8_lossy(&reset.stderr).trim()
+            ));
+        }
     } else {
-        // Shallow clone
-        let url = format!("{AUR_GIT_BASE}/{package_base}.git");
+        let url = format!("{git_base}/{package_base}.git");
         let output = run_with_timeout(
             Command::new("git")
-                .args(["clone", "--depth=50", &url, repo_path.to_str().unwrap()]),
-        )?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
+                .args(["clone", "--quiet", "--depth=50", &url, repo_path.to_str().unwrap()]),
+        );
+        let failed = match &output {
+            Ok(o) if o.status.success() => None,
+            Ok(o) => Some(String::from_utf8_lossy(&o.stderr).to_string()),
+            Err(e) => Some(e.clone()),
+        };
+        if let Some(stderr) = failed {
+            // Never leave a half-written clone behind for the next scan.
+            let _ = std::fs::remove_dir_all(&repo_path);
             return Err(format!("git clone failed: {stderr}"));
         }
     }
 
     Ok(repo_path)
+}
+
+/// Whether the repository has a resolvable `HEAD` commit.
+fn has_head(repo_path: &std::path::Path) -> bool {
+    Command::new("git")
+        .args(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        .current_dir(repo_path)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 /// Run a command with a timeout. Kills the process if it exceeds GIT_TIMEOUT.
@@ -91,31 +148,6 @@ fn run_with_timeout(cmd: &mut Command) -> Result<Output, String> {
 pub fn read_pkgbuild(repo_path: &std::path::Path) -> Result<String, String> {
     std::fs::read_to_string(repo_path.join("PKGBUILD"))
         .map_err(|e| format!("Failed to read PKGBUILD: {e}"))
-}
-
-/// Read .install script if present.
-pub fn read_install_script(repo_path: &std::path::Path, pkgbuild_content: &str) -> Option<String> {
-    // Try to find install= directive in PKGBUILD
-    for line in pkgbuild_content.lines() {
-        let trimmed = line.trim();
-        if let Some(install_file) = trimmed.strip_prefix("install=") {
-            let install_file = install_file.trim_matches(|c| c == '\'' || c == '"');
-            return std::fs::read_to_string(repo_path.join(install_file)).ok();
-        }
-    }
-
-    // Fallback: check common names
-    for name in &[
-        format!("{}.install", repo_path.file_name()?.to_str()?),
-        "install".to_string(),
-    ] {
-        let path = repo_path.join(name);
-        if path.exists() {
-            return std::fs::read_to_string(path).ok();
-        }
-    }
-
-    None
 }
 
 /// Parse git log into structured commits.
@@ -222,6 +254,92 @@ mod tests {
         if let Err(e) = ensure_repo("yay", "/tmp/traur-test-nonexistent") {
             assert!(!e.contains("invalid package name"), "valid name rejected: {e}");
         }
+    }
+
+    // ---- cache freshness: a scan must never run on a stale clone ----
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// A bare "AUR" remote at `<root>/remote/<name>.git` with one commit.
+    fn fake_aur(name: &str) -> (PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "traur-git-test-{}-{}",
+            name,
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let work = root.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        git(&work, &["init", "-q", "-b", "master"]);
+        std::fs::write(work.join("PKGBUILD"), "pkgver=1\n").unwrap();
+        git(&work, &["add", "."]);
+        git(&work, &["commit", "-qm", "v1"]);
+        let remote = root.join("remote");
+        std::fs::create_dir_all(&remote).unwrap();
+        git(&root, &["clone", "-q", "--bare", work.to_str().unwrap(), remote.join(format!("{name}.git")).to_str().unwrap()]);
+        git(&work, &["remote", "add", "origin", remote.join(format!("{name}.git")).to_str().unwrap()]);
+        (root, work)
+    }
+
+    fn base_url(root: &std::path::Path) -> String {
+        format!("file://{}", root.join("remote").display())
+    }
+
+    #[test]
+    fn cached_clone_follows_a_new_commit() {
+        let (root, work) = fake_aur("advance");
+        let cache = root.join("cache");
+        let repo = ensure_repo_from(&base_url(&root), "advance", cache.to_str().unwrap()).unwrap();
+        std::fs::write(work.join("PKGBUILD"), "pkgver=2\n").unwrap();
+        git(&work, &["commit", "-qam", "v2"]);
+        git(&work, &["push", "-q", "origin", "master"]);
+        ensure_repo_from(&base_url(&root), "advance", cache.to_str().unwrap()).unwrap();
+        assert_eq!(read_pkgbuild(&repo).unwrap(), "pkgver=2\n");
+    }
+
+    #[test]
+    fn cached_clone_follows_a_force_push() {
+        // Arch removes malware by force-pushing a clean commit; a fast-forward
+        // pull fails on that, which used to leave the malicious revision cached.
+        let (root, work) = fake_aur("forced");
+        let cache = root.join("cache");
+        let repo = ensure_repo_from(&base_url(&root), "forced", cache.to_str().unwrap()).unwrap();
+        std::fs::write(work.join("PKGBUILD"), "pkgver=clean\n").unwrap();
+        git(&work, &["commit", "-q", "--amend", "-am", "clean"]);
+        git(&work, &["push", "-q", "-f", "origin", "master"]);
+        ensure_repo_from(&base_url(&root), "forced", cache.to_str().unwrap()).unwrap();
+        assert_eq!(read_pkgbuild(&repo).unwrap(), "pkgver=clean\n");
+    }
+
+    #[test]
+    fn failed_update_is_an_error_not_a_stale_scan() {
+        let (root, _work) = fake_aur("offline");
+        let cache = root.join("cache");
+        ensure_repo_from(&base_url(&root), "offline", cache.to_str().unwrap()).unwrap();
+        std::fs::remove_dir_all(root.join("remote")).unwrap();
+        let err = ensure_repo_from(&base_url(&root), "offline", cache.to_str().unwrap())
+            .expect_err("a clone that could not be refreshed must not be scanned");
+        assert!(err.contains("update"), "{err}");
+    }
+
+    #[test]
+    fn broken_cached_clone_is_replaced() {
+        let (root, _work) = fake_aur("broken");
+        let cache = root.join("cache");
+        // An interrupted clone: `.git` exists, no commits.
+        let dir = cache.join("broken");
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q"]);
+        let repo = ensure_repo_from(&base_url(&root), "broken", cache.to_str().unwrap()).unwrap();
+        assert_eq!(read_pkgbuild(&repo).unwrap(), "pkgver=1\n");
     }
 
     #[test]

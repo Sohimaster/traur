@@ -35,6 +35,44 @@ pub struct LocalSource {
     pub content: String,
 }
 
+/// What a committed file is, judged by its first bytes, never by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    /// Linux executable or shared object.
+    Elf,
+    /// Windows PE (`MZ`).
+    Pe,
+    /// macOS Mach-O.
+    MachO,
+    /// Text starting with `#!`.
+    Script,
+    /// Other UTF-8 text.
+    Text,
+    /// Any other binary (images, archives, fonts).
+    OtherBinary,
+}
+
+impl FileKind {
+    /// Native executable formats: the shape of the July–September 2026 wave,
+    /// where ~43 KB ELF droppers were committed to the AUR repo and run
+    /// during the build.
+    pub fn is_native_executable(self) -> bool {
+        matches!(self, FileKind::Elf | FileKind::Pe | FileKind::MachO)
+    }
+}
+
+/// A file committed to the package repository (not downloaded by makepkg).
+#[derive(Debug, Clone)]
+pub struct CommittedFile {
+    /// Path relative to the package directory.
+    pub name: String,
+    pub size: u64,
+    pub kind: FileKind,
+}
+
+/// Maximum number of committed files to classify.
+const MAX_COMMITTED_FILES: usize = 512;
+
 /// Result of loading a directory.
 #[derive(Debug)]
 pub struct LoadedPackage {
@@ -70,6 +108,7 @@ pub fn load_dir(name: &str, dir: &Path) -> Result<LoadedPackage, String> {
 
     // Committed local sources: the execution channel that scored TRUSTED.
     let (local_sources, capped) = read_local_sources(&base_dir, &content, &mut skipped_sources);
+    let committed_files = list_committed_files(&base_dir);
 
     let context = PackageContext {
         name: name.to_string(),
@@ -83,6 +122,7 @@ pub fn load_dir(name: &str, dir: &Path) -> Result<LoadedPackage, String> {
         github_not_found: false,
         aur_comments: vec![],
         local_sources,
+        committed_files,
         source_path: Some(base_dir),
         incomplete: vec![],
     };
@@ -326,6 +366,80 @@ fn read_confined(base_dir: &Path, name: &str) -> Option<String> {
         return None;
     }
     std::fs::read_to_string(&resolved).ok()
+}
+
+/// Classify every file committed to the package directory.
+///
+/// Walks at most three levels, skips `.git`, and never follows symlinks, so an
+/// untrusted directory cannot point the walk elsewhere. Only the first bytes of
+/// each file are read.
+pub fn list_committed_files(base_dir: &Path) -> Vec<CommittedFile> {
+    let mut out = Vec::new();
+    let mut stack: Vec<(PathBuf, usize)> = vec![(base_dir.to_path_buf(), 0)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let mut entries: Vec<_> = entries.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            if out.len() >= MAX_COMMITTED_FILES {
+                return out;
+            }
+            let Ok(meta) = std::fs::symlink_metadata(entry.path()) else { continue };
+            let name = entry.file_name();
+            if meta.file_type().is_symlink() || name == ".git" {
+                continue;
+            }
+            if meta.is_dir() {
+                if depth < 2 {
+                    stack.push((entry.path(), depth + 1));
+                }
+                continue;
+            }
+            if !meta.is_file() {
+                continue;
+            }
+            let rel = entry
+                .path()
+                .strip_prefix(base_dir)
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|_| name.to_string_lossy().to_string());
+            out.push(CommittedFile {
+                name: rel,
+                size: meta.len(),
+                kind: classify_file(&entry.path()),
+            });
+        }
+    }
+    out
+}
+
+/// Classify a file by its magic bytes.
+fn classify_file(path: &Path) -> FileKind {
+    use std::io::Read;
+    let mut head = [0u8; 512];
+    let n = std::fs::File::open(path)
+        .and_then(|mut f| f.read(&mut head))
+        .unwrap_or(0);
+    let head = &head[..n];
+    if head.starts_with(b"\x7fELF") {
+        FileKind::Elf
+    } else if head.starts_with(b"MZ") {
+        FileKind::Pe
+    } else if head.len() >= 4
+        && matches!(
+            u32::from_be_bytes([head[0], head[1], head[2], head[3]]),
+            0xFEEDFACE | 0xFEEDFACF | 0xCEFAEDFE | 0xCFFAEDFE
+        )
+    {
+        FileKind::MachO
+    } else if head.starts_with(b"#!") {
+        FileKind::Script
+    } else if !head.contains(&0) {
+        // No NUL in the first 512 bytes: text, including UTF-8 cut mid-sequence.
+        FileKind::Text
+    } else {
+        FileKind::OtherBinary
+    }
 }
 
 /// Directory a `--pkgbuild FILE` argument implies.

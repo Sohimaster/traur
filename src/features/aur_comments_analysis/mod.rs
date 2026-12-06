@@ -78,6 +78,7 @@ mod tests {
             github_not_found: false,
             aur_comments: comments.into_iter().map(|s| s.to_string()).collect(),
             local_sources: vec![],
+            committed_files: vec![],
             source_path: None,
             incomplete: vec![],
         };

@@ -70,6 +70,7 @@ mod tests {
             github_not_found: false,
             aur_comments: vec![],
             local_sources: vec![],
+            committed_files: vec![],
             source_path: None,
             incomplete: vec![],
         };
@@ -965,6 +966,7 @@ build() {
             github_not_found: false,
             aur_comments: vec![],
             local_sources: vec![],
+            committed_files: vec![],
             source_path: None,
             incomplete: vec![],
         };

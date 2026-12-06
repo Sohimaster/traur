@@ -73,6 +73,7 @@ mod tests {
             github_not_found: not_found,
             aur_comments: vec![],
             local_sources: vec![],
+            committed_files: vec![],
             source_path: None,
             incomplete: vec![],
         };
