@@ -647,7 +647,7 @@ pub fn analyze_install_text(content: &str, prefix: &str, pkg_name: &str) -> Vec<
 
         // Calling the script's own function at the top level runs code that
         // is analysed as install code anyway.
-        let own_function = parsed.functions.iter().any(|f| *f == eff) || {
+        let own_function = parsed.functions.contains(&eff) || {
             // `$op "$@"` after `op=$1`, or `$1 "$@"`: the argument dispatcher.
             let var = c.name_raw.trim_matches('"').trim_start_matches('$').trim_matches(['{', '}']);
             var == "1" || (!var.is_empty() && resolved.lines().any(|l| l.trim() == format!("{var}=$1") || l.trim() == format!("{var}=\"$1\"")))
