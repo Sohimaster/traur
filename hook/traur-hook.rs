@@ -94,7 +94,7 @@ fn main() {
     // the scan and let the transaction through unscanned, so block instead
     // unless the user explicitly opts out.
     // The AUR was unreachable: the scan cannot conclude. This is neither
-    // "trusted" nor "suspicious" (issue #24; PLAN.md N4.4). A clone on disk is
+    // "trusted" nor "suspicious" (issue #24). A clone on disk is
     // still scanned so the report shows what could be checked, but the verdict
     // stays Unknown and the user decides.
     if failed_batches > 0 && metadata.is_empty() {
@@ -255,7 +255,7 @@ fn main() {
                     Tier::Suspicious => 3,
                     Tier::Malicious => 4,
                     // Only produced for an incomplete scan; counted separately
-                    // so it can never be summarised as a verdict (N4.4).
+                    // so it can never be summarised as a verdict.
                     Tier::Unknown => 5,
                     Tier::Dangerous => 6,
                 };

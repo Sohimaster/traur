@@ -235,7 +235,7 @@ fn cmd_scan_single(pkg: &str, json: bool, verbose: bool) -> i32 {
                 Tier::Trusted | Tier::Ok | Tier::Sketchy => 0,
                 Tier::Suspicious | Tier::Dangerous | Tier::Malicious => 1,
                 // Inconclusive is an error, not a verdict: a script must not
-                // read it as "clean" (PLAN.md N4.4).
+                // read it as "clean".
                 Tier::Unknown => 1,
             }
         }

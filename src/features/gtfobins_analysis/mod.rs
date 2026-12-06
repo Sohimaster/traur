@@ -36,7 +36,7 @@ fn match_patterns(content: &str, id_prefix: &str, desc_suffix: &str) -> Vec<Sign
                 category: SignalCategory::Pkgbuild,
                 // Lifecycle patterns are declared as facts in the registry
                 // (`SignalRole::for_signal`), so a `.service` install cannot
-                // drag a package out of OK (PLAN.md N4.2).
+                // drag a package out of OK.
                 role: SignalRole::for_signal(&format!("{}{}", id_prefix, pat.id), pat.points),
                 points: pat.points,
                 description: if desc_suffix.is_empty() {

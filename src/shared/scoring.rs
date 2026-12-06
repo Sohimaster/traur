@@ -90,7 +90,7 @@ impl SignalRole {
         }
         match id {
             // Lifecycle and packaging conventions. These describe what the
-            // package legitimately does; see PLAN.md N4.2.
+            // package legitimately does.
             "P-SYSTEMD-CREATE"
             | "P-PACMAN-HOOK"
             | "P-SUID-BIT"
@@ -150,7 +150,7 @@ pub enum Tier {
 
 /// Current JSON contract version.
 ///
-/// 2 re-based the score: `Fact` signals no longer add risk (PLAN.md N4.1).
+/// 2 re-based the score: `Fact` signals no longer add risk.
 /// `score`, `tier`, `signals[].id` and `override_gate_fired` remain stable for
 /// the `makepkg` wrapper and user scripts.
 pub const SCHEMA_VERSION: u32 = 2;

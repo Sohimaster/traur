@@ -17,7 +17,7 @@ pub fn write_text(w: &mut dyn Write, result: &ScanResult, verbose: bool) {
         Tier::Dangerous => result.tier.to_string().magenta().bold(),
         Tier::Malicious => result.tier.to_string().red().bold(),
         // Not a judgement. Yellow-cyan on purpose: it must not read as a
-        // verdict in either direction (issues #24, PLAN.md N4.4).
+        // verdict in either direction (issue #24).
         Tier::Unknown => result.tier.to_string().cyan(),
     };
 
@@ -57,7 +57,7 @@ pub fn write_text(w: &mut dyn Write, result: &ScanResult, verbose: bool) {
         for signal in &result.signals {
             // Facts describe what the package is, not what it does. They are
             // shown for completeness but marked so nobody reads a lifecycle
-            // convention as a finding (PLAN.md N4.1).
+            // convention as a finding.
             let prefix = if signal.is_override_gate {
                 "!!".red().bold().to_string()
             } else if signal.role == crate::shared::scoring::SignalRole::Fact {
