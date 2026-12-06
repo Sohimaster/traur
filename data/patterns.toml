@@ -1813,3 +1813,40 @@ pattern = '(~/\.aws/credentials|~/\.aws/config|/home/[^/]+/\.aws/|~/\.docker/con
 points = 75
 description = "Access to cloud/service credential stores in an install script"
 override_gate = false
+
+# ---- 2026 incident follow-ups (docs/research/aur-incidents-2026.md) ----
+
+[[pkgbuild_analysis]]
+id = "P-LD-SO-PRELOAD"
+pattern = 'ld\.so\.preload'
+points = 95
+description = "References /etc/ld.so.preload (injects a library into every process)"
+override_gate = true
+
+[[install_script_analysis]]
+id = "P-INSTALL-LD-SO-PRELOAD"
+pattern = 'ld\.so\.preload'
+points = 95
+description = "Install script references /etc/ld.so.preload (injects a library into every process)"
+override_gate = true
+
+[[pkgbuild_analysis]]
+id = "P-TELEGRAM-BOT"
+pattern = '(telegram\.org/bot|api\.telegram\.org/bot)'
+points = 80
+description = "Telegram bot API URL (data exfiltration channel)"
+override_gate = false
+
+[[pkgbuild_analysis]]
+id = "P-ONION-URL"
+pattern = '\b[a-z2-7]{56}\.onion\b'
+points = 70
+description = "Tor onion service address (C2 used by xsnow and the July 2026 ELF wave)"
+override_gate = false
+
+[[install_script_analysis]]
+id = "P-INSTALL-ONION-URL"
+pattern = '\b[a-z2-7]{56}\.onion\b'
+points = 80
+description = "Tor onion service address in install script"
+override_gate = false
