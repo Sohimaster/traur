@@ -41,7 +41,10 @@ Both entry points run `shell_commands::resolve_constants` first, so
 `analyze_run_script` covers committed Python/Perl/Ruby/JS/PHP/Lua helpers
 that the PKGBUILD runs (`python3 helper.py`, `./helper` with such a shebang):
 fetching or decoding code **and evaluating it** (`exec(`, `eval(`,
-`compile(`, `Function(`…) gates as `LS-SA-INLINE-FETCH-EXEC`. Shelling out
+`compile(`, `Function(`…) gates as `LS-SA-INLINE-FETCH-EXEC`. The evaluated
+line must contain the download/decode or a name assigned from one (followed
+through plain assignments): Chromium's DEPS `eval(condition)` and
+`re.compile(` do not count. Shelling out
 (`subprocess`, `system`) does not count: build scripts do that.
 
 ## Calibration
