@@ -367,7 +367,7 @@ fn analyze_local_source(
         if let Some(pb) = pkgbuild
             && !crate::features::command_analysis::build_runs(&source.name, pb)
         {
-            sigs.retain(|s| !matches!(s.id.as_str(), "LS-SA-PRIV-ESC-IN-BUILD" | "LS-SA-GLOBAL-PKG-INSTALL"));
+            sigs.retain(|s| !matches!(s.id.as_str(), "LS-SA-PRIV-ESC-IN-BUILD" | "LS-SA-SUDO-IN-BUILD" | "LS-SA-GLOBAL-PKG-INSTALL"));
         }
         sigs
     } else if let Some(pb) = pkgbuild {

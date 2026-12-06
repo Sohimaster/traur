@@ -14,6 +14,7 @@ pub fn write_text(w: &mut dyn Write, result: &ScanResult, verbose: bool) {
         Tier::Ok => result.tier.to_string().yellow(),
         Tier::Sketchy => result.tier.to_string().truecolor(255, 165, 0), // orange
         Tier::Suspicious => result.tier.to_string().red(),
+        Tier::Dangerous => result.tier.to_string().magenta().bold(),
         Tier::Malicious => result.tier.to_string().red().bold(),
         // Not a judgement. Yellow-cyan on purpose: it must not read as a
         // verdict in either direction (issues #24, PLAN.md N4.4).

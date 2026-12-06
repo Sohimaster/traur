@@ -139,6 +139,10 @@ pub enum Tier {
     Ok,
     Sketchy,
     Suspicious,
+    /// A gate fired, but only for something risky done in plain sight (root
+    /// in the build, a global package install, code outside the install
+    /// functions). Needs explicit approval; not a sign of an attack.
+    Dangerous,
     Malicious,
     #[serde(rename = "Unknown")]
     Unknown,
@@ -219,19 +223,29 @@ pub fn compute_score_with_status(
 
     // Find the highest-scoring override gate. Facts never gate, even if a
     // pattern was mistakenly marked as one: the role axis wins.
-    let best_override = signals
-        .iter()
-        .filter(|s| s.is_override_gate && s.role.adds_risk())
-        .max_by_key(|s| s.points);
+    // Gates that show intent (hiding, download-and-run, theft, backdoors)
+    // decide over gates for risky but visible packaging.
+    let gates = || signals.iter().filter(|s| s.is_override_gate && s.role.adds_risk());
+    let best_override = gates()
+        .filter(|s| !is_hazard_gate(&s.id))
+        .max_by_key(|s| s.points)
+        .or_else(|| gates().max_by_key(|s| s.points));
 
     if let Some(signal) = best_override {
         // Use the higher of the override gate score and the weighted score
         let risk = signal.points.max(weighted_score).min(100);
+        // A hazard alone is DANGEROUS unless the rest of the evidence already
+        // scores as MALICIOUS.
+        let tier = if is_hazard_gate(&signal.id) {
+            score_to_tier(100 - weighted_score).max(Tier::Dangerous)
+        } else {
+            Tier::Malicious
+        };
         return ScanResult {
             provenance: Default::default(),
             package: package_name.to_string(),
             score: 100 - risk,
-            tier: Tier::Malicious,
+            tier,
             signals: signals.to_vec(),
             override_gate_fired: Some(signal.id.clone()),
             schema_version: SCHEMA_VERSION,
@@ -292,6 +306,17 @@ fn compute_weighted(signals: &[Signal]) -> u32 {
     (weighted.round() as u32).min(100)
 }
 
+/// Gates for risky packaging done in plain sight. On their own they make a
+/// package DANGEROUS (ask before building), not MALICIOUS: on the whole AUR
+/// they fire almost only on careless but honest packages, and no 2026
+/// incident relied on one of them alone.
+pub const HAZARD_GATES: &[&str] = &["SA-SUDO-IN-BUILD", "SA-GLOBAL-PKG-INSTALL", "P-INSTALL-TOPLEVEL-CODE"];
+
+pub fn is_hazard_gate(id: &str) -> bool {
+    let base = id.strip_prefix("IS-").or_else(|| id.strip_prefix("LS-")).unwrap_or(id);
+    HAZARD_GATES.contains(&base)
+}
+
 fn score_to_tier(trust: u32) -> Tier {
     match trust {
         0..=20 => Tier::Malicious,
@@ -316,6 +341,7 @@ impl TierName {
             "ok" => Some(Tier::Ok),
             "sketchy" => Some(Tier::Sketchy),
             "suspicious" => Some(Tier::Suspicious),
+            "dangerous" => Some(Tier::Dangerous),
             "malicious" => Some(Tier::Malicious),
             "unknown" | "unsafe-to-conclude" | "inconclusive" => Some(Tier::Unknown),
             // Ordering sentinels for corpus bounds: `min_tier=trusted` means
@@ -333,6 +359,7 @@ impl std::fmt::Display for Tier {
             Tier::Ok => write!(f, "OK"),
             Tier::Sketchy => write!(f, "SKETCHY"),
             Tier::Suspicious => write!(f, "SUSPICIOUS"),
+            Tier::Dangerous => write!(f, "DANGEROUS"),
             Tier::Malicious => write!(f, "MALICIOUS"),
             Tier::Unknown => write!(f, "UNSAFE-TO-CONCLUDE"),
         }
@@ -342,6 +369,28 @@ impl std::fmt::Display for Tier {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn gate(id: &str) -> Signal {
+        let mut s = Signal::new(id, SignalCategory::Pkgbuild, 90);
+        s.is_override_gate = true;
+        s.role = SignalRole::Composition;
+        s
+    }
+
+    #[test]
+    fn a_hazard_gate_alone_is_dangerous_and_an_intent_gate_wins() {
+        for id in ["SA-SUDO-IN-BUILD", "LS-SA-SUDO-IN-BUILD", "SA-GLOBAL-PKG-INSTALL", "IS-P-INSTALL-TOPLEVEL-CODE"] {
+            let r = compute_score("x", &[gate(id)]);
+            assert_eq!(r.tier, Tier::Dangerous, "{id}");
+            assert_eq!(r.override_gate_fired.as_deref(), Some(id));
+        }
+        // yyay: top-level code that downloads and runs a script
+        let r = compute_score("x", &[gate("IS-P-INSTALL-TOPLEVEL-CODE"), gate("IS-SA-SUBST-DOWNLOAD-EXEC")]);
+        assert_eq!(r.tier, Tier::Malicious);
+        assert_eq!(r.override_gate_fired.as_deref(), Some("IS-SA-SUBST-DOWNLOAD-EXEC"));
+        assert_eq!(compute_score("x", &[gate("SA-PRIV-ESC-IN-BUILD")]).tier, Tier::Malicious);
+        assert!(Tier::Suspicious < Tier::Dangerous && Tier::Dangerous < Tier::Malicious);
+    }
 
     fn signal(id: &str, category: SignalCategory, points: u32, override_gate: bool) -> Signal {
         Signal {

@@ -233,7 +233,7 @@ fn cmd_scan_single(pkg: &str, json: bool, verbose: bool) -> i32 {
             use shared::scoring::Tier;
             match tier {
                 Tier::Trusted | Tier::Ok | Tier::Sketchy => 0,
-                Tier::Suspicious | Tier::Malicious => 1,
+                Tier::Suspicious | Tier::Dangerous | Tier::Malicious => 1,
                 // Inconclusive is an error, not a verdict: a script must not
                 // read it as "clean" (PLAN.md N4.4).
                 Tier::Unknown => 1,
@@ -311,7 +311,7 @@ fn cmd_scan_all_installed(
             .progress_chars("##-"),
     );
 
-    let tier_counts: [AtomicU64; 6] = std::array::from_fn(|_| AtomicU64::new(0));
+    let tier_counts: [AtomicU64; 7] = std::array::from_fn(|_| AtomicU64::new(0));
     let error_count = AtomicU64::new(0);
     let flagged = std::sync::Mutex::new(Vec::<ScanResult>::new());
 
@@ -342,6 +342,7 @@ fn cmd_scan_all_installed(
                         Tier::Suspicious => 3,
                         Tier::Malicious => 4,
                         Tier::Unknown => 5,
+                        Tier::Dangerous => 6,
                     };
                     tier_counts[idx].fetch_add(1, Ordering::Relaxed);
 
@@ -374,11 +375,12 @@ fn cmd_scan_all_installed(
         println!("{}", "=== traur scan results ===".bold());
         println!("  Scanned: {} packages ({} errors)", scanned, errors);
         println!(
-            "  TRUSTED: {}  OK: {}  SKETCHY: {}  SUSPICIOUS: {}  MALICIOUS: {}  INCONCLUSIVE: {}",
+            "  TRUSTED: {}  OK: {}  SKETCHY: {}  SUSPICIOUS: {}  DANGEROUS: {}  MALICIOUS: {}  INCONCLUSIVE: {}",
             tier_counts[0].load(Ordering::Relaxed),
             tier_counts[1].load(Ordering::Relaxed),
             tier_counts[2].load(Ordering::Relaxed),
             tier_counts[3].load(Ordering::Relaxed),
+            tier_counts[6].load(Ordering::Relaxed),
             tier_counts[4].load(Ordering::Relaxed),
             tier_counts[5].load(Ordering::Relaxed),
         );
@@ -407,10 +409,11 @@ fn cmd_scan_all_installed(
 
     let suspicious = tier_counts[3].load(Ordering::Relaxed);
     let malicious = tier_counts[4].load(Ordering::Relaxed);
-    let has_critical = suspicious > 0 || malicious > 0;
+    let dangerous = tier_counts[6].load(Ordering::Relaxed);
+    let has_critical = suspicious > 0 || dangerous > 0 || malicious > 0;
 
     if notify {
-        notify_flagged(suspicious, malicious);
+        notify_flagged(suspicious, dangerous, malicious);
     }
 
     let inconclusive = tier_counts[5].load(Ordering::Relaxed);
@@ -436,16 +439,19 @@ fn cmd_scan_all_installed(
 /// This is what makes unattended scanning useful: run
 /// `traur scan --flagged-only --notify` from a systemd timer and only hear
 /// about it when something needs attention. Failure to notify is not an error.
-fn notify_flagged(suspicious: u64, malicious: u64) {
+fn notify_flagged(suspicious: u64, dangerous: u64, malicious: u64) {
     use std::process::Command;
 
-    if suspicious == 0 && malicious == 0 {
+    if suspicious == 0 && dangerous == 0 && malicious == 0 {
         return;
     }
 
     let mut parts = Vec::new();
     if malicious > 0 {
         parts.push(format!("{malicious} MALICIOUS"));
+    }
+    if dangerous > 0 {
+        parts.push(format!("{dangerous} DANGEROUS"));
     }
     if suspicious > 0 {
         parts.push(format!("{suspicious} SUSPICIOUS"));

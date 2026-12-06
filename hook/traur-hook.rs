@@ -230,7 +230,7 @@ fn main() {
 
     let mut results: Vec<ScanResult> = Vec::new();
     let mut scan_errors: Vec<(String, String)> = Vec::new();
-    let mut tier_counts: [u32; 6] = [0, 0, 0, 0, 0, 0]; // ..., Malicious, Unknown
+    let mut tier_counts: [u32; 7] = [0; 7]; // ..., Malicious, Unknown, Dangerous
 
     for (i, pkg) in scan_packages.iter().enumerate() {
         // Progress indicator (single line, overwritten each iteration)
@@ -257,6 +257,7 @@ fn main() {
                     // Only produced for an incomplete scan; counted separately
                     // so it can never be summarised as a verdict (N4.4).
                     Tier::Unknown => 5,
+                    Tier::Dangerous => 6,
                 };
                 tier_counts[idx] += 1;
                 results.push(result);
@@ -294,6 +295,7 @@ fn main() {
         ("OK", tier_counts[1]),
         ("SKETCHY", tier_counts[2]),
         ("SUSPICIOUS", tier_counts[3]),
+        ("DANGEROUS", tier_counts[6]),
         ("MALICIOUS", tier_counts[4]),
         ("INCONCLUSIVE", tier_counts[5]),
     ];
@@ -306,6 +308,7 @@ fn main() {
                 "OK" => label.yellow().to_string(),
                 "SKETCHY" => label.truecolor(255, 165, 0).to_string(),
                 "SUSPICIOUS" => label.red().to_string(),
+                "DANGEROUS" => label.magenta().bold().to_string(),
                 "MALICIOUS" => label.red().bold().to_string(),
                 "INCONCLUSIVE" => label.cyan().to_string(),
                 _ => label.to_string(),
@@ -335,7 +338,8 @@ fn main() {
     }
 
     let has_malicious = tier_counts[4] > 0;
-    let has_flagged = tier_counts[2] > 0 || tier_counts[3] > 0; // SKETCHY or SUSPICIOUS
+    // SKETCHY, SUSPICIOUS or DANGEROUS: ask
+    let has_flagged = tier_counts[2] > 0 || tier_counts[3] > 0 || tier_counts[6] > 0;
 
     // Case 2: MALICIOUS detected -> hard block, must whitelist
     if has_malicious {

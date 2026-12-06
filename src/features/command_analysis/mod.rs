@@ -532,6 +532,31 @@ fn download_then_run(cmds: &[ShellCommand], prefix: &str, where_: &str) -> Vec<S
     out
 }
 
+/// Whether a privileged command runs code that came with the package: a
+/// relative or `$srcdir` program, or an interpreter, shell or build tool
+/// given a relative script (`sudo python setup.py install`, `sudo make install`).
+fn runs_package_code(c: &ShellCommand) -> bool {
+    let local = |p: &str| {
+        let p = p.trim_matches('"');
+        p.starts_with("./")
+            || p.starts_with("../")
+            || p.contains("srcdir")
+            || (!p.starts_with('/') && !p.starts_with('$') && p.contains('/'))
+    };
+    let (eff, args, _) = c.effective();
+    if local(&c.effective_program_path()) {
+        return true;
+    }
+    let runner = INLINE_INTERPRETERS.contains(&eff.as_str())
+        || eff.starts_with("python")
+        || matches!(eff.as_str(), "sh" | "bash" | "dash" | "zsh" | "make" | "ninja" | "cmake" | "meson");
+    runner
+        && match args.iter().find(|a| !a.starts_with('-')) {
+            Some(a) => !a.starts_with('/') || local(a),
+            None => matches!(eff.as_str(), "make" | "ninja"),
+        }
+}
+
 /// PKGBUILD and committed helper scripts.
 pub fn analyze_build_text(content: &str, prefix: &str) -> Vec<Signal> {
     let resolved = shell_commands::resolve_constants(content);
@@ -545,13 +570,21 @@ pub fn analyze_build_text(content: &str, prefix: &str) -> Vec<Signal> {
             .find(|w| matches!(w.as_str(), "sudo" | "doas" | "pkexec" | "run0"))
             && c.from_heredoc.is_none()
         {
+            // Root for the package's own code (`sudo ./setup`, gentor and the
+            // committed-ELF campaigns) is an attack shape; root for a system
+            // tool (`sudo rm -rf /opt/x`) is careless packaging.
+            let (id, why) = if runs_package_code(c) {
+                ("SA-PRIV-ESC-IN-BUILD", "runs the package's own code as root")
+            } else {
+                ("SA-SUDO-IN-BUILD", "a system command as root")
+            };
             out.push(
                 signal(
                     prefix,
-                    "SA-PRIV-ESC-IN-BUILD",
+                    id,
                     90,
                     format!(
-                        "'{w} {eff}' during makepkg: building never needs root, and an AUR helper's cached sudo credentials make this run silently"
+                        "'{w} {eff}' during makepkg, {why}: building never needs root, and an AUR helper's cached sudo credentials make this run silently"
                     ),
                     c,
                 )
@@ -849,6 +882,18 @@ mod tests {
         assert!(!gate("model=x\nname=`echo $model | tr '[a-z]' '[A-Z]'`\npost_install() {\n  echo $name\n}\n"));
         assert!(!gate("post_install() {\n  echo hi\n}\npost_install\n"));
         assert!(gate("curl -s https://x/p -o /tmp/p\npost_install() {\n  :\n}\n"));
+    }
+
+    #[test]
+    fn sudo_of_package_code_is_an_attack_shape_and_of_system_tools_is_a_hazard() {
+        let ids = |s: &str| analyze_build_text(&format!("package() {{\n  {s}\n}}\n"), "").into_iter().map(|s| s.id).collect::<Vec<_>>();
+        for own in ["sudo ./setup", "sudo \"$srcdir/validator\" --run", "sudo python2 setup.py install --root=\"$pkgdir\"", "sudo make install", "sudo bash install.sh"] {
+            assert!(ids(own).contains(&"SA-PRIV-ESC-IN-BUILD".to_string()), "{own}");
+        }
+        for sys in ["sudo rm -rf /opt/gcc-11", "sudo chmod +x \"$pkgdir/opt/x\"", "sudo curl -sL https://x/a.desktop -o /usr/share/applications/a.desktop", "sudo mv /bin/krokodil $pkgdir"] {
+            let got = ids(sys);
+            assert!(got.contains(&"SA-SUDO-IN-BUILD".to_string()) && !got.contains(&"SA-PRIV-ESC-IN-BUILD".to_string()), "{sys}: {got:?}");
+        }
     }
 
     #[test]

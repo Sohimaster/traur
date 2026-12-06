@@ -23,7 +23,7 @@ enum Decision {
 fn decide(tier: Tier) -> Decision {
     match tier {
         Tier::Trusted | Tier::Ok => Decision::Continue,
-        Tier::Sketchy | Tier::Suspicious | Tier::Unknown => Decision::Ask,
+        Tier::Sketchy | Tier::Suspicious | Tier::Dangerous | Tier::Unknown => Decision::Ask,
         Tier::Malicious => Decision::Block,
     }
 }
@@ -290,6 +290,7 @@ mod tests {
         assert_eq!(decide(Tier::Sketchy), Decision::Ask);
         assert_eq!(decide(Tier::Suspicious), Decision::Ask);
         assert_eq!(decide(Tier::Unknown), Decision::Ask);
+        assert_eq!(decide(Tier::Dangerous), Decision::Ask);
         assert_eq!(decide(Tier::Malicious), Decision::Block);
     }
 }
