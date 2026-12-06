@@ -153,6 +153,13 @@ fn hardcoded_signals() -> Vec<SignalDef> {
         .collect()
 }
 
+/// Ids defined by regex patterns in `patterns.toml`.
+pub fn pattern_ids() -> &'static std::collections::HashSet<String> {
+    static IDS: std::sync::LazyLock<std::collections::HashSet<String>> =
+        std::sync::LazyLock::new(|| pattern_signals().into_iter().map(|d| d.id).collect());
+    &IDS
+}
+
 /// Check if a signal ID is known (either exact match or IS-prefixed variant).
 pub fn is_known_signal(id: &str) -> bool {
     let base = id

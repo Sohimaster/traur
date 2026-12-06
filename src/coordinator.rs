@@ -421,6 +421,44 @@ pub fn run_analysis(ctx: &PackageContext) -> ScanResult {
 }
 
 /// Run analysis with a pre-loaded config (avoids reloading per package in bulk scans).
+/// Regex patterns that restate a command-level finding in less detail.
+/// When the command-level signal fires on the same line, the pattern adds
+/// nothing a reader needs.
+const RESTATED_BY: &[(&str, &[&str])] = &[
+    ("SA-OBFUSCATED-COMMAND", &["P-IFS-OBFUSCATION", "P-ANSI-C-HEX", "P-INSTALL-IFS", "P-INSTALL-ANSI-C-HEX"]),
+    ("P-PKG-MANAGER-AT-INSTALL", &["P-NPM-INSTALL-BUILDTIME", "P-INSTALL-NPM-INSTALL-BUILDTIME"]),
+];
+
+/// One finding per root cause: the same id on the same line is reported
+/// once, and a regex pattern listed in [`RESTATED_BY`] is dropped where the
+/// command-level check it restates fired on the same line. A gate is never
+/// dropped in favour of a weaker signal.
+fn collapse_duplicates(signals: &mut Vec<crate::shared::scoring::Signal>) {
+    let base = |id: &str| -> String {
+        id.strip_prefix("IS-").or_else(|| id.strip_prefix("LS-")).unwrap_or(id).to_string()
+    };
+
+    let mut seen = std::collections::HashSet::new();
+    signals.retain(|s| seen.insert((s.id.clone(), s.matched_line.clone())));
+
+    let strong: Vec<(String, String, bool, u32)> = signals
+        .iter()
+        .filter_map(|s| {
+            Some((base(&s.id), s.matched_line.clone()?.trim().to_string(), s.is_override_gate, s.points))
+        })
+        .collect();
+    signals.retain(|s| {
+        let id = base(&s.id);
+        let Some(line) = s.matched_line.as_deref().map(str::trim) else { return true };
+        !strong.iter().any(|(cid, l, gate, points)| {
+            l == line
+                && RESTATED_BY.iter().any(|(by, pats)| by == cid && pats.contains(&id.as_str()))
+                && (*gate || !s.is_override_gate)
+                && *points >= s.points
+        })
+    });
+}
+
 pub fn run_analysis_with_config(
     ctx: &PackageContext,
     config: &crate::shared::config::Config,
@@ -436,6 +474,8 @@ pub fn run_analysis_with_config(
     for source in &ctx.local_sources {
         all_signals.extend(analyze_local_source(source, ctx.pkgbuild_content.as_deref()));
     }
+
+    collapse_duplicates(&mut all_signals);
 
     // A declaration in the PKGBUILD can turn a lifecycle capability into a
     // fact (npm listed in makedepends). Runs before scoring and can only
@@ -577,6 +617,33 @@ mod tests {
         // A build script that downloads and shells out is ordinary.
         let build_py = "import subprocess, urllib.request\nurllib.request.urlretrieve('https://x/a.tar', 'a.tar')\nsubprocess.run(['tar','xf','a.tar'])\n";
         assert!(!local_gates("fetch.py", build_py, "pkgname=x\nsource=(fetch.py)\nprepare() {\n  python3 fetch.py\n}\n"));
+    }
+
+    #[test]
+    fn regex_restating_a_command_finding_on_the_same_line_is_dropped() {
+        use crate::shared::scoring::{Signal, SignalCategory};
+        let line = Some("b''u''n${IFS}add${IFS}nextfile-js".to_string());
+        let mk = |id: &str, pts: u32, gate: bool| {
+            let mut s = Signal::new(id, SignalCategory::Pkgbuild, pts);
+            s.is_override_gate = gate;
+            s.matched_line = line.clone();
+            s
+        };
+        let mut sigs = vec![
+            mk("P-INSTALL-IFS", 70, false),
+            mk("P-INSTALL-CAMPAIGN-NPM-NAMES", 95, true),
+            mk("IS-SA-OBFUSCATED-COMMAND", 95, true),
+            mk("IS-P-PKG-MANAGER-AT-INSTALL", 95, true),
+            mk("IS-P-PKG-MANAGER-AT-INSTALL", 95, true),
+        ];
+        collapse_duplicates(&mut sigs);
+        let ids: Vec<&str> = sigs.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["P-INSTALL-CAMPAIGN-NPM-NAMES", "IS-SA-OBFUSCATED-COMMAND", "IS-P-PKG-MANAGER-AT-INSTALL"]);
+
+        // A weaker command-level signal never removes a gate.
+        let mut sigs = vec![mk("P-CURL-PIPE", 95, true), mk("SA-EVAL-SUBST", 35, false)];
+        collapse_duplicates(&mut sigs);
+        assert_eq!(sigs.len(), 2);
     }
 
     #[test]
